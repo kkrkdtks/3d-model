@@ -22,7 +22,8 @@
 //   the height the part's top / bottom must stay under / over), { "ids": [..] },
 //   { "taller": f } (parts taller than f of the height: a sofa's body without its feet),
 //   "slab" (the top and the thin layers under it that make one slab), "under-top" (those layers only).
-// A material may be "original" (keep the model's own texture, change only the colour).
+// A material may be "original" (keep the model's own texture, change only the colour); a choice without "hex"
+// keeps a photo material's own colours. "library": a 재질·색 관리 .zip to bring in first (materials not built in).
 // Variants = every combination of the groups' choices and sizes, as in the app.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -52,6 +53,12 @@ const log = (...a) => console.log(...a);
   await p.goto('file://' + path.join(ROOT, 'dist/skin-studio.html'));
   await p.waitForFunction(() => window.__studio);
   const S = (f, a) => p.evaluate(f, a);
+  // extra materials from a 재질·색 관리 → 내보내기 .zip (as the 가져오기 button), and wait until every material the
+  // job names is known to the app (the built-in starting set is brought in at start)
+  if (job.library) { await p.setInputFiles('#libInput', rel(job.library)); log(`library ${path.basename(job.library)} brought in`); }
+  const want = [...new Set(job.groups.flatMap((g) => g.choices.map((c) => c.material)).filter((m) => m !== 'original'))];
+  await p.waitForFunction((ids) => ids.every((id) => window.__studio.materialById(id)), want, { timeout: 120000 })
+    .catch(async () => { log('materials missing:', (await S((ids) => ids.filter((id) => !window.__studio.materialById(id)), want)).join(', ')); process.exit(1); });
   let t = Date.now();
   await p.setInputFiles('#fileInput', tmp);
   await p.waitForFunction(() => window.__studio?.S.workKey && window.__studio.S.parts.length > 0, null, { timeout: 600000 });
@@ -119,7 +126,7 @@ const log = (...a) => console.log(...a);
     await S(({ ids, g }) => {
       const st = window.__studio;
       st.newGroup(ids); const grp = st.S.groups.at(-1); grp.name = g.name;
-      for (const c of g.choices) st.addChoice(grp, c.material, { hex: c.hex, name: c.name || '' });
+      for (const c of g.choices) st.addChoice(grp, c.material, c.hex ? { hex: c.hex, name: c.name || '' } : null); // no hex: a photo material's own colours
       grp.pick = g.choices[0].material;
       if (g.rotate) st.setPatternAngle(grp, g.rotate);
       st.setActive(grp.key);
