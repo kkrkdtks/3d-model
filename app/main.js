@@ -2677,6 +2677,17 @@ bindDrop($('#photoDrop'), loadPhoto);
     $('#drop .drop-card').append(note);
   }
   try {
+    const seed = $('#defaults-data');
+    const b64 = seed?.textContent.trim();
+    if (b64 && !b64.startsWith('/*')) {
+      try {
+        const r = await store.seedDefaults(() => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), seed.dataset.tag);
+        if (r && (r.materials || r.colors)) toast(`기본 재질 ${r.materials}개와 색 ${r.colors}개를 넣어 두었어요. ‘재질·색 관리’에서 볼 수 있어요.`);
+      } catch (e) {
+        console.warn('기본 재질을 넣지 못했어요', e);
+      }
+      seed.textContent = ''; // the bytes are no longer needed
+    }
     S.colors = await store.getKV('colors', []);
     applyPrefs(await store.getKV('prefs', null));
     for (const m of await store.listMaterials()) addUserMaterial(m);

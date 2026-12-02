@@ -96,7 +96,7 @@ export async function exportLibrary() {
 const mimeOf = (path) => (path.endsWith('.png') ? 'image/png' : /\.jpe?g$/.test(path) ? 'image/jpeg' : 'image/webp');
 
 /** Merge a library .zip into this PC. Returns counts and the ids of the materials it brought (new or replaced). */
-export async function importLibrary(bytes) {
+export async function importLibrary(bytes, { keepExisting = false } = {}) {
   const notOurs = '‘재질·색 관리 → 내보내기’로 만든 .zip 파일을 골라 주세요.';
   let files, lib;
   try {
@@ -110,6 +110,8 @@ export async function importLibrary(bytes) {
   const ids = [];
   for (const def of Array.isArray(lib.materials) ? lib.materials : []) {
     if (!def?.id || typeof def.id !== 'string') continue;
+    // the built-in starting set never replaces a material that is already here (it may have been edited since)
+    if (keepExisting && (await tx('materials', 'readonly', (st) => (st ? req(st.getKey(def.id)) : (memory.materials.has(def.id) ? def.id : undefined)))) !== undefined) continue;
     const own = {};
     for (const [path, data] of Object.entries(files))
       if (path.startsWith(`${def.id}/`) && path !== `${def.id}/thumb.png`) own[path.slice(def.id.length + 1)] = new Blob([data], { type: mimeOf(path) });
@@ -132,4 +134,17 @@ export async function importLibrary(bytes) {
     works++;
   }
   return { materials: added, colors: newColors.length, works, ids };
+}
+
+/**
+ * The materials, colours and model work that come inside the program itself (sunny's notebook library, so every
+ * PC starts with them). Brought in once per set: whatever is already here is kept and nothing shows twice,
+ * and a material deleted afterwards does not come back.
+ */
+export async function seedDefaults(getBytes, tag) {
+  const key = `seeded:${tag}`;
+  if (!tag || (await getKV(key, false))) return null;
+  const r = await importLibrary(getBytes(), { keepExisting: true });
+  await setKV(key, true);
+  return r;
 }
