@@ -49,7 +49,8 @@ export function furnitureAxes(pos) {
  * turned a few (or 15-20) degrees, so its box along X / Z is wider than the furniture itself and
  * the W / D typed for it come out wrong. The turn that makes the footprint (the box seen from
  * above) smallest lays the piece's own sides along X and Z.
- * Returns { deg, before: [x, z], after: [x, z], gain } (model units; gain = area saved, 0..1).
+ * Returns { deg, before: [x, z], after: [x, z], gain, round } (model units; gain = area saved, 0..1;
+ * round: the footprint is about the same at every turn, so there is nothing to square up).
  * Turning the points by deg about +Y (x' = c x + s z, z' = -s x + c z) squares the piece up.
  */
 export function footprintYaw(pos, maxPoints = 60000) {
@@ -67,17 +68,20 @@ export function footprintYaw(pos, maxPoints = 60000) {
   };
   const area = (deg) => { const b = box(deg); return b[0] * b[1]; };
   const a0 = area(0);
-  let best = 0, ba = a0;
-  for (let d = -45; d < 45; d += 0.5) { const a = area(d); if (a < ba - 1e-12) { ba = a; best = d; } }
+  let best = 0, ba = a0, amax = a0;
+  for (let d = -45; d < 45; d += 0.5) { const a = area(d); if (a > amax) amax = a; if (a < ba - 1e-12) { ba = a; best = d; } }
   const c0 = best;
   for (let d = c0 - 0.5; d <= c0 + 0.5 + 1e-9; d += 0.05) { const a = area(d); if (a < ba - 1e-12) { ba = a; best = d; } }
   best = Math.round(best * 100) / 100;
   // a round or square-ish piece looks the same at many turns: only a clear saving counts
-  return { deg: best, before: box(0), after: box(best), gain: a0 > 0 ? 1 - area(best) / a0 : 0 };
+  // round: a round table's box hardly changes with the turn (its legs only nudge it), a square or
+  // oblong piece's box grows by a third or more at 45°
+  const fit = area(best);
+  return { deg: best, before: box(0), after: box(best), gain: a0 > 0 ? 1 - fit / a0 : 0, round: fit > 0 && amax / fit < 1.1 };
 }
 
 /** Whether a footprintYaw result is worth offering: a real turn that changes the W / D measured. */
-export const yawWorthFixing = (y) => !!y && Math.abs(y.deg) >= 0.5 && y.gain >= 0.02;
+export const yawWorthFixing = (y) => !!y && !y.round && Math.abs(y.deg) >= 0.5 && y.gain >= 0.02;
 
 /** The same axes with W and D swapped (when the guess was wrong). */
 export const swapAxes = (a) => ({ w: a.d, d: a.w, front: 1 });
