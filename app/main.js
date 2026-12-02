@@ -9,7 +9,7 @@ import * as store from './store.js';
 import { colorLabel, isGlossy, tileUV, uvFor } from '../core/skin.js';
 import {
   bboxWith, extentOf, holdWith, outputPieces, outputTransform, parseSizes, sizeLabel, sizeWith, stretchFor, stretchGeometry,
-  swapAxes, yWith,
+  swapAxes, yawWorthFixing, yWith,
 } from '../core/size.js';
 
 /* global __VERSION__ */
@@ -388,10 +388,19 @@ function renderLegend() {
 
 // ---------- opening a file ----------
 
-async function openFile(file) {
+/**
+ * turned: set when this file is a straightened copy (see straightenModel): { deg (total turn),
+ * orig: the file as the user opened it }. A model opened as it came is checked against the turn
+ * remembered for it, and opened straightened again when there is one.
+ */
+async function openFile(file, turned = null) {
   if (!file) return;
   if (blocked.reason) { toast(BLOCKED_TEXT[blocked.reason].title, 6000); return; }
   if (!/\.glb$/i.test(file.name)) { toast('GLB 파일(.glb)만 열 수 있어요.'); return; }
+  if (!turned && !S.straightening) {
+    const deg = await store.getKV(yawKey(file), null).catch(() => null);
+    if (deg) { await straightenModel(file, deg, { quiet: true }); return; }
+  }
   const tOpen = performance.now();
   busy('파일 읽는 중', 0.02);
   let prev = null;
@@ -422,7 +431,8 @@ async function openFile(file) {
     for (const g of S.groups) viewer.setSkin(g.key, null);
     clearFollowers();
     Object.assign(S, {
-      file: { name: file.name, size: file.size, base: file.name.replace(/\.glb$/i, '') },
+      file: { name: file.name, size: file.size, shown: turned?.orig?.size ?? file.size, base: file.name.replace(/\.glb$/i, '') },
+      srcFile: file, turned,
       info: res.info, parts: seg.parts, faceLabels: seg.faceLabels, welded: res.welded, sensitivity, segSensitivity: sensitivity,
       segColor, segColorUsed: segColor, hasColor: res.hasColor, segBase, segBaseUsed: segBase, cuts: res.cuts, cut: null,
       dims: { x: res.info.bbox.max[0] - res.info.bbox.min[0], y: res.info.bbox.max[1] - res.info.bbox.min[1], z: res.info.bbox.max[2] - res.info.bbox.min[2] },
@@ -447,7 +457,7 @@ async function openFile(file) {
     console.info('열기 단계(ms)', JSON.stringify({ read: Math.round(tRead - tOpen), worker: Math.round(tWork - tRead), view: Math.round(tParts - tWork), parts: Math.round(performance.now() - tParts) }));
     $('#drop').hidden = true;
     $('#stageTools').hidden = false;
-    $('#fileMeta').innerHTML = `<b>${esc(file.name)}</b> · ${fmtMB(file.size)}`;
+    $('#fileMeta').innerHTML = `<b>${esc(file.name)}</b> · ${fmtMB(S.file.shown)}`;
     S.workKey = key;
     refreshAll();
     renderInfo();
@@ -466,6 +476,42 @@ async function openFile(file) {
     idle();
   }
 }
+
+const yawKey = (f) => `yaw:${f.name}|${f.size}`;
+
+/**
+ * Turn the model by deg about the vertical axis (baked into a copy of the file) and open that copy.
+ * file: the file as the user opened it. The turn is remembered for it, so opening the same file
+ * again stands it up the same way. deg 0 opens it as it came (and forgets the turn).
+ */
+async function straightenModel(file, deg, { quiet = false } = {}) {
+  if (!file) return;
+  deg = Math.round(deg * 100) / 100;
+  if (!deg) {
+    await store.setKV(yawKey(file), null).catch(() => {});
+    S.straightening = true;
+    try { await openFile(file); } finally { S.straightening = false; }
+    if (!quiet) toast('원래 방향으로 다시 열었어요.');
+    return;
+  }
+  busy('바로 세우는 중', 0.02);
+  let out;
+  try {
+    const bytes = await file.arrayBuffer();
+    out = await call('straighten', { bytes, deg }, { transfer: [bytes], onProgress: (p) => busy(p.text, p.frac * 0.3) });
+  } catch (e) {
+    console.error(e);
+    idle();
+    toast(`바로 세우지 못했어요: ${e.message}`, 7000);
+    return;
+  }
+  await store.setKV(yawKey(file), deg).catch(() => {});
+  const copy = new File([out.bytes], file.name, { type: 'model/gltf-binary' });
+  await openFile(copy, { deg, orig: file });
+  if (S.turned?.orig === file) toast(`${quiet ? '지난번처럼 ' : ''}모델을 ${fmtDeg(deg)} 돌려서 바로 세웠어요. 이제 W·D가 가구 자체의 가로·깊이로 재져요.`, 6000);
+}
+
+const fmtDeg = (d) => `${Math.abs(d).toFixed(1).replace(/\.0$/, '')}°`;
 
 async function resegment() {
   busy('부분 다시 나누는 중', 0.3);
@@ -1065,10 +1111,11 @@ function renderInfo() {
   const tex = S.info.textures.map((t) => (t.width ? `${Math.max(1, Math.round(t.width / 1024))}K` : '?')).join(' · ') || '없음';
   el.innerHTML = `${head(1, '가구 정보')}
     <dl class="kv">
-      <dt>파일</dt><dd>${esc(S.file.name)} · ${fmtMB(S.file.size)}</dd>
+      <dt>파일</dt><dd>${esc(S.file.name)} · ${fmtMB(S.file.shown ?? S.file.size)}</dd>
       <dt>모양</dt><dd>삼각형 ${fmtInt(S.info.triangles)}개 · 부분 ${S.parts.length}개</dd>
       <dt>텍스처</dt><dd>${esc(tex)}</dd>
     </dl>
+    ${turnBlock()}
     <div class="field">
       <span class="label">실제 크기 <span class="note">mm</span></span>
       <div class="size-row">
@@ -1084,6 +1131,32 @@ function renderInfo() {
       <button class="link" type="button" data-action="swap-axes">W와 D 방향이 반대인가요? 서로 바꾸기</button>
     </div>`;
   updateSizeHints();
+}
+
+/**
+ * Turned models: photo-to-3D files often come back turned about the vertical axis, so the box the
+ * sizes are measured on is wider than the furniture. Offer to stand it squarely (and a manual turn).
+ */
+function turnBlock() {
+  const y = S.info?.yaw, turned = S.turned;
+  const lost = S.groups.length ? ' 고른 부분과 그룹은 다시 골라야 해요.' : '';
+  let top = '';
+  if (yawWorthFixing(y)) {
+    const pct = (k) => Math.round((y.before[k] / y.after[k] - 1) * 100);
+    top = `<div class="turn-box warn">
+      <p><b>모델이 약 ${fmtDeg(y.deg)} 비스듬히 돌아가 있어요.</b> 그래서 W·D가 가구 자체보다 크게 재져요(가로·깊이 각각 약 ${pct(0)}%·${pct(1)}% 더 커요). 바로 세운 뒤에 실제 크기를 넣으세요.${lost}</p>
+      <button class="btn small" type="button" data-action="turn-fix">바로 세우기</button></div>`;
+  } else if (turned) {
+    top = `<div class="turn-box ok"><p>모델을 ${fmtDeg(turned.deg)} 돌려서 바로 세웠어요. 저장하는 GLB도 바로 선 모양이에요.</p>
+      <button class="link" type="button" data-action="turn-undo">원래 방향으로 되돌리기</button></div>`;
+  }
+  return `${top}
+    <details class="turn-manual">
+      <summary>방향 직접 돌리기</summary>
+      <p class="hint">위에서 내려다봤을 때 + 는 시계 반대 방향, − 는 시계 방향으로 돌려요. 3D 화면에서 위에서 보며 확인하세요.${lost}</p>
+      <div class="size-row"><label class="size-in"><span>각도 °</span><input class="input num" id="turnDeg" inputmode="decimal" autocomplete="off" placeholder="예: -2.5"></label>
+      <button class="btn small ghost" type="button" data-action="turn-manual">돌리기</button></div>
+    </details>`;
 }
 
 /** Empty W / D / H boxes show what they will be with the current proportions. */
@@ -1432,7 +1505,7 @@ function sizeChoices() {
 
 /** What the chosen size target means, in words under the buttons. */
 function sizeTargetNote(best) {
-  const orig = S.file ? ` (원본 ${fmtMB(S.file.size)})` : '';
+  const orig = S.file ? ` (원본 ${fmtMB(S.file.shown ?? S.file.size)})` : '';
   const about = `지금 고른 재질로 최고 화질이면 파일 하나가 약 ${fmtMB(best)}예요`;
   if (S.sizeTarget < 0) return `삼각형을 하나도 줄이지 않고, 모양 압축(meshopt)도 하지 않고, 남는 원본 텍스처도 그대로 둬요${orig}. 색만 바꾼 텍스처는 원본 크기 JPG로 저장해요. 단, 모든 부분에 새 재질(가죽·메탈 등)을 입히면 원본의 큰 텍스처(보통 8K, 수십 MB)는 더 이상 쓰이지 않아 파일에서 빠지고, 새 재질의 반복 텍스처만 들어가요. 그래서 압축하지 않아도 원본보다 훨씬 작아질 수 있어요.`;
   if (S.sizeTarget > 0 && S.sizeTarget * 1048576 >= best) return `${about}. ${S.sizeTarget}MB면 최고 화질로 저장될 거예요.`;
@@ -1710,9 +1783,9 @@ async function runExport(kind) {
     const checked = S.results.filter((r) => r.qc && !r.qc.failed);
     const bad = checked.filter((r) => qcReport(r.qc).errors > 0).length;
     const verdict = !checked.length ? '' : bad ? ` · ⚠ 검사 오류 ${bad}개 파일` : ` · Khronos 검사 ${checked.length}개 모두 통과`;
-    S.resultNote = `${S.results.length}개 · 모두 ${fmtMB(total)} (원본 ${fmtMB(S.file.size)}) · ${secs}초${extras ? ` · ${extras}도 함께` : ''}${verdict} · ${where}`;
+    S.resultNote = `${S.results.length}개 · 모두 ${fmtMB(total)} (원본 ${fmtMB(S.file.shown ?? S.file.size)}) · ${secs}초${extras ? ` · ${extras}도 함께` : ''}${verdict} · ${where}`;
     // "no compression" files much smaller than the original: the original's textures were replaced, not compressed
-    if (S.sizeTarget < 0 && S.results.length && total / S.results.length < S.file.size * 0.5)
+    if (S.sizeTarget < 0 && S.results.length && total / S.results.length < (S.file.shown ?? S.file.size) * 0.5)
       S.resultNote += ' · 압축은 하지 않았어요. 원본보다 작은 건 원본의 큰 텍스처를 쓰던 부분에 모두 새 재질을 입혀서, 그 텍스처가 파일에서 빠졌기 때문이에요(삼각형 수는 원본 그대로).';
     toast(where);
   } catch (e) {
@@ -1797,7 +1870,7 @@ function variantJson(plan, names, photoFiles, made) {
   const mm = (v) => (Number.isFinite(v) ? Math.round(v) : null);
   const data = {
     generator: `가구 스킨 스튜디오 ${VERSION}`, created: new Date().toISOString(), product: S.prefix || S.file.base,
-    source: { file: S.file.name, bytes: S.file.size },
+    source: { file: S.file.name, bytes: S.file.shown ?? S.file.size, ...(S.turned ? { straightenedDeg: S.turned.deg } : {}) },
     units: 'm', up: '+Y', origin: 'floor-center', floorGapMm: S.liftMm, sizeMm: { w: mm(r.w), d: mm(r.d), h: mm(r.h) },
     groups: groups.map((g, i) => ({ index: i + 1, name: g.name, parts: g.parts.length })),
     variants: plan.map((combo, i) => {
@@ -2276,6 +2349,18 @@ document.addEventListener('click', async (e) => {
       t.setAttribute('aria-pressed', S.dimsOn);
       viewer.setDimensionsVisible(S.dimsOn);
       break;
+    case 'turn-fix':
+      if (S.info?.yaw) await straightenModel(S.turned?.orig || S.srcFile, (S.turned?.deg || 0) + S.info.yaw.deg);
+      break;
+    case 'turn-undo':
+      if (S.turned) await straightenModel(S.turned.orig, 0);
+      break;
+    case 'turn-manual': {
+      const v = parseFloat(String($('#turnDeg')?.value || '').replace(',', '.').replace('−', '-'));
+      if (!Number.isFinite(v) || !v || Math.abs(v) > 180) { toast('돌릴 각도를 숫자로 넣어 주세요. 예: -2.5'); $('#turnDeg')?.focus(); break; }
+      await straightenModel(S.turned?.orig || S.srcFile, (S.turned?.deg || 0) + v);
+      break;
+    }
     case 'swap-axes':
       S.axesSwapped = !S.axesSwapped;
       S.axes = swapAxes(S.axes);
@@ -2560,6 +2645,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.selection.size) { S.selection.clear(); refreshAll(); }
   if (e.key === 'F1') { e.preventDefault(); if (!$('#helpDialog').open) $('#helpDialog').showModal(); }
   if (e.key === 'Enter' && e.target.id === 'hexInput') { e.preventDefault(); $('[data-action="hex-add"]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'turnDeg') { e.preventDefault(); $('[data-action="turn-manual"]')?.click(); }
   if (e.key === 'Enter' && e.target.id === 'sizeInput') { e.preventDefault(); $('[data-action="size-add"]')?.click(); }
   if (e.key === 'Enter' && /^size[WDH]$/.test(e.target.id)) e.target.blur();
   if (e.key === 'Enter' && e.target.id === 'cutMm') { e.preventDefault(); setCutMm(mmValue(e.target.value), 'box'); applyCut(); }

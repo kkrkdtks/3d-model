@@ -542,6 +542,41 @@ export async function plainFloats(doc) {
   if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === 'KHR_mesh_quantization')) await doc.transform(dequantize());
 }
 
+/**
+ * Turn the whole model by deg about the vertical (+Y) axis and bake the turn into the vertices
+ * (positions, normals, tangents), so every node ends up without a transform. The furniture then
+ * stands squarely along X / Z (see size.footprintYaw) and any viewer measures it the same way.
+ * Textures, materials and UVs stay exactly as they are. Call after plainFloats.
+ */
+export function straightenDocument(doc, deg) {
+  const root = doc.getRoot();
+  const scene = root.getDefaultScene() || root.listScenes()[0];
+  if (!scene) return;
+  const t = (deg * Math.PI) / 360;
+  const turn = doc.createNode('straighten').setRotation([0, Math.sin(t), 0, Math.cos(t)]);
+  for (const c of scene.listChildren()) { scene.removeChild(c); turn.addChild(c); }
+  scene.addChild(turn);
+  // a mesh drawn by several nodes gets its own copy per node, so each is baked once
+  const owner = new Map();
+  const walk = (n, fn) => { fn(n); for (const c of n.listChildren()) walk(c, fn); };
+  walk(turn, (n) => {
+    const m = n.getMesh();
+    if (!m) return;
+    if (owner.has(m)) n.setMesh(m.clone()); else owner.set(m, n);
+  });
+  // world matrices top-down: each node's matrix is pushed into its children and its mesh
+  walk(turn, (n) => {
+    const M = n.getMatrix();
+    const mesh = n.getMesh();
+    if (mesh) transformMesh(mesh, M);
+    for (const c of n.listChildren()) c.setMatrix(mulMat4(M, c.getMatrix()));
+    n.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  });
+  scene.removeChild(turn);
+  for (const c of turn.listChildren()) { turn.removeChild(c); scene.addChild(c); }
+  turn.dispose();
+}
+
 // ---------- materials ----------
 
 export function srgbToLinear(c) {

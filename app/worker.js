@@ -10,10 +10,10 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import {
   DEFAULTS, applyToGroup, baseColorSource, createMaterial, cutPart, encodeVariant,
   faceColors, facesOfParts, GLOSS_FAIR, groupPrimitive, isGlossy, partStats, plainFloats, prepareOutput,
-  colorLabel, hexToLinear, releaseSource, reskinGeometry, setVariant, srgbToLinear, stampGlb, triangleSources, weldedSources,
+  colorLabel, hexToLinear, releaseSource, reskinGeometry, setVariant, srgbToLinear, stampGlb, straightenDocument, triangleSources, weldedSources,
 } from '../core/skin.js';
 import { adjacency, segment, undersideHeight, uniqueEdges, valleyCurvature, vertexColors, vertexNormals } from '../core/segment.js';
-import { bboxOf, furnitureAxes } from '../core/size.js';
+import { bboxOf, footprintYaw, furnitureAxes } from '../core/size.js';
 import { stripWebPProfile } from './webp.js';
 import { validateBytes } from 'gltf-validator';
 
@@ -102,6 +102,8 @@ async function open({ bytes, segment: segOpts = {} }, progress) {
       sources: sources.map((s) => ({ indexCount: s.faceCount * 3, vertexCount: s.prim.getAttribute('POSITION').getCount() })),
       textures, bbox: bboxOf(welded.pos), underside: undersideHeight(welded.pos, welded.index),
       materials: doc.getRoot().listMaterials().length, meshes: doc.getRoot().listMeshes().length,
+      // turned about the vertical axis? (photo-to-3D models often are; see straighten)
+      yaw: footprintYaw(welded.pos),
     },
     axes: furnitureAxes(welded.pos),
     welded: { pos: welded.pos.slice(), index: welded.index.slice() },
@@ -705,7 +707,29 @@ async function encodeOne(io, args, lv, i, avoid, T) {
   return { bytes, sizeMm };
 }
 
+/**
+ * A copy of the file turned by deg about the vertical axis, the turn baked into the vertices, so the
+ * piece stands squarely along X / Z and its real W / D can be typed. Plain floats (no meshopt or
+ * quantization: it is only opened again here, the saved variants are compressed as usual); textures
+ * are copied untouched. args: { bytes, deg }
+ */
+async function straighten({ bytes, deg }, progress) {
+  const io = await getIO();
+  progress('바로 세우는 중', 0.1);
+  const doc = await io.readBinary(new Uint8Array(bytes));
+  await plainFloats(doc);
+  straightenDocument(doc, deg);
+  for (const ext of doc.getRoot().listExtensionsUsed())
+    if (ext.extensionName === 'EXT_meshopt_compression' || ext.extensionName === 'KHR_mesh_quantization') ext.dispose();
+  const asset = doc.getRoot().getAsset();
+  const extras = asset.extras || {};
+  asset.extras = { ...extras, straightenedDeg: Math.round(((extras.straightenedDeg || 0) + deg) * 100) / 100 };
+  progress('바로 세우는 중', 0.6);
+  return { bytes: await io.writeBinary(doc) };
+}
+
 const handlers = {
+  straighten: (args, progress) => straighten(args, progress),
   open: (args, progress) => open(args, progress),
   segment: (args) => runSegment(args),
   cut: (args) => cut(args),
