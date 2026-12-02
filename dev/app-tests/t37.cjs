@@ -66,6 +66,9 @@ function dracoGlb() {
     return { name, buf: saved[name] };
   };
 
+  // v1.13: a new PC first shows a note about the starting materials; let it come and go first
+  await p.waitForFunction(() => /기본 재질 \d+개/.test(document.getElementById('toast').textContent), null, { timeout: 15000 }).catch(() => {});
+  await S(() => { document.getElementById('toast').textContent = ''; });
   // 1. refused files, in plain words (before a model is open)
   fs.writeFileSync(`${OUT}/notglb.glb`, 'this is not a 3D model at all, only some text');
   await p.setInputFiles('#fileInput', `${OUT}/notglb.glb`);

@@ -104,6 +104,8 @@ async function open({ bytes, segment: segOpts = {} }, progress) {
       materials: doc.getRoot().listMaterials().length, meshes: doc.getRoot().listMeshes().length,
       // turned about the vertical axis? (photo-to-3D models often are; see straighten)
       yaw: footprintYaw(welded.pos),
+      // saved by this program: its units are already real metres (see savedSize in main.js)
+      savedBy: typeof doc.getRoot().getAsset().extras?.app === 'string' ? doc.getRoot().getAsset().extras.app : null,
     },
     axes: furnitureAxes(welded.pos),
     welded: { pos: welded.pos.slice(), index: welded.index.slice() },

@@ -447,6 +447,8 @@ async function openFile(file, turned = null) {
     S.axesSwapped = !!saved?.swapped;
     S.axes = S.axesSwapped ? swapAxes(res.axes) : res.axes;
     S.sizeNote = restoreSizeLock(saved);
+    // a GLB this program saved is already at its real size: show that size, not a guess from H 800
+    if (!saved && res.info.savedBy) S.sizeNote = savedSize(res.info.bbox);
     previewCache.clear();
     const tParts = performance.now();
     viewer.setParts(res.welded.pos, res.welded.index, seg.faceLabels, seg.parts.length);
@@ -863,6 +865,21 @@ function restoreSizeLock(saved) {
   const off = ['w', 'd'].filter((k) => before[k] && Math.abs(before[k] / S.size[k] - 1) > 0.015);
   if (!off.length) return '';
   return `예전에 넣은 치수(${off.map((k) => `${k.toUpperCase()} ${fmtInt(before[k])}`).join(', ')})가 이 모델의 원래 비율과 달라 모양이 늘어나 있었어요. 이제 원래 비율 그대로 열었어요 (W ${fmtInt(S.size.w)} × D ${fmtInt(S.size.d)} × H ${fmtInt(S.size.h)}). 상판만 다른 크기가 필요하면 3번의 ‘크기 바꾸기’를 쓰세요.`;
+}
+/**
+ * The real size of a file this program saved (its units are metres): W / D / H in mm, the proportions
+ * kept, driven by the one closest to a whole millimetre (the one typed when it was saved), so the model
+ * stays at exactly the size it was saved at. Returns the note shown under the boxes.
+ */
+function savedSize(bbox) {
+  const ext = extentOf(bbox), mm = { w: ext[S.axes.w] * 1000, d: ext[S.axes.d] * 1000, h: ext[1] * 1000 };
+  const off = (k) => Math.abs(mm[k] - Math.round(mm[k])) / mm[k];
+  const anchor = ['w', 'd', 'h'].reduce((a, k) => (off(k) < off(a) ? k : a), 'w');
+  S.sizeLock = true;
+  S.sizeAnchor = anchor;
+  S.size = { w: null, d: null, h: null, [anchor]: Math.round(mm[anchor]) };
+  syncLockedSize();
+  return `이 프로그램으로 저장한 파일이라 저장할 때의 실제 크기(W ${fmtInt(S.size.w)} × D ${fmtInt(S.size.d)} × H ${fmtInt(S.size.h)})로 열었어요.`;
 }
 /** Model units -> metres on the floor, from W / D / H. Everything on screen and in the files uses it. */
 const currentXf = () => outputTransform(S.info.bbox, S.axes, S.sizeLock && S.size[S.sizeAnchor]
