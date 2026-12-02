@@ -64,7 +64,9 @@ const log = (...a) => console.log(...a);
   await p.waitForFunction(() => window.__studio?.S.workKey && window.__studio.S.parts.length > 0, null, { timeout: 600000 });
   log(`opened ${path.basename(src)} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
   if (job.w) { await p.fill('#sizeW', String(job.w)); await p.press('#sizeW', 'Enter'); }
-  else { await p.fill('#sizeH', String(job.h)); await p.press('#sizeH', 'Enter'); }
+  else if (job.h) { await p.fill('#sizeH', String(job.h)); await p.press('#sizeH', 'Enter'); }
+  // neither: a file the app saved opens at its saved size
+  log('size W×D×H:', await S(() => ['#sizeW', '#sizeD', '#sizeH'].map((q) => document.querySelector(q)?.value).join(' × ')));
   await p.waitForTimeout(400);
 
   const listParts = () => S(() => window.__studio.S.parts.map((q) => ({ id: q.id, min: q.min, max: q.max, area: q.area, faces: q.faces })));
