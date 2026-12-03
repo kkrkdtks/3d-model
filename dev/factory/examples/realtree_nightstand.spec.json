@@ -1,0 +1,209 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=2891",
+  "brand": "라움에스알",
+  "name": "리얼트리 침대 옆 미니 원목 협탁",
+  "fetched": "2026-12-03"
+ },
+ "type": "cabinet",
+ "template": "cabinet",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "std",
+   "label": "기본",
+   "W": 400,
+   "D": 320,
+   "H": 505,
+   "from": "치수표 (detail_01 tile 05): (W)400 X (D)320 X (H)505"
+  }
+ ],
+ "options": [
+  {
+   "id": "walnut",
+   "label": "월넛",
+   "materials": {
+    "body": {
+     "material": "wood-walnut",
+     "hex": "#573B2E",
+     "contrast": 0.85,
+     "label": "고무나무 원목 · 월넛 색",
+     "hex_from": "대표 사진 main_06 의 서랍 앞판 (페이지에 색상 칩 없음)",
+     "note": "page: solid rubberwood stained walnut colour. Dark-stained light wood -> calm texture (wood-walnut) at contrast 0.5, see ANALYSIS_CHECKLIST 4"
+    }
+   }
+  }
+ ],
+ "materials": {},
+ "parts": {
+  "body": {
+   "t": {
+    "v": 20,
+    "from": "measured_photo",
+    "note": "main_06: top board 26 px at 0.76 mm/px"
+   },
+   "back": {
+    "v": false,
+    "from": "measured_photo",
+    "note": "main_06: wall visible through the lower opening"
+   },
+   "joint": {
+    "v": "mitre",
+    "from": "measured_photo",
+    "note": "main_06 / main_05: 45 degree lines at all four front corners"
+   },
+   "front_chamfer": {
+    "v": [
+     13,
+     13
+    ],
+    "from": "measured_photo",
+    "note": "main_06: narrow flat front face (~7 mm) then a slope inwards (~13 mm)"
+   },
+   "top_overhang": 0
+  },
+  "base": {
+   "type": "none"
+  },
+  "bays": {
+   "v": [
+    {
+     "stack": [
+      {
+       "type": "drawer",
+       "h": 184,
+       "board_below": false
+      },
+      {
+       "type": "open"
+      }
+     ]
+    }
+   ],
+   "from": "measured_photo",
+   "note": "main_06: one handle-less drawer (front about 172 mm high) above an open niche; no board visible under the drawer"
+  },
+  "fronts": {
+   "style": "inset",
+   "gap": {
+    "v": 3,
+    "from": "assumed"
+   },
+   "t": 18,
+   "recess": {
+    "v": 5,
+    "from": "measured_photo",
+    "note": "main_05: drawer front almost flush with the frame front"
+   },
+   "grow": {
+    "v": 6,
+    "from": "measured_photo",
+    "note": "main_06: only ~9 mm of frame visible beside the drawer front -> the front covers part of the chamfer"
+   }
+  },
+  "drawers": {
+   "inner_w": {
+    "v": 355,
+    "from": "page_text",
+    "note": "치수표: 서랍 내부 355 x 230 x 120"
+   },
+   "inner_d": {
+    "v": 230,
+    "from": "page_text"
+   },
+   "inner_h": {
+    "v": 120,
+    "from": "page_text"
+   }
+  },
+  "handles": {
+   "type": "none"
+  }
+ },
+ "details": {},
+ "motions": [
+  {
+   "kind": "drawers_open",
+   "travel": 180,
+   "evidence": "page gif detail_03: the drawer is pulled out by hand"
+  }
+ ],
+ "delivery": {
+  "brand": "라움에스알",
+  "product": "리얼트리_협탁",
+  "file": "리얼트리협탁_{option}",
+  "static_open": true,
+  "open_suffix": "_열림"
+ },
+ "references": [
+  {
+   "image": "page/images/main_06.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 6,
+   "lens": 70,
+   "crop": [
+    180,
+    180,
+    820,
+    920
+   ],
+   "chips": [
+    {
+     "role": "body",
+     "box": [
+      400,
+      400,
+      620,
+      500
+     ],
+     "label": "서랍 앞판"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_05.jpg",
+   "label": "비스듬히",
+   "yaw": -35,
+   "elev": 25,
+   "lens": 70,
+   "crop": [
+    140,
+    120,
+    800,
+    900
+   ],
+   "chips": [
+    {
+     "role": "body",
+     "box": [
+      420,
+      420,
+      600,
+      520
+     ],
+     "label": "서랍 앞판"
+    }
+   ]
+  }
+ ],
+ "assumptions": [
+  "서랍 앞판 틈(3mm)과 앞판 두께(18mm)는 페이지에 없어 가정했어요.",
+  "서랍 속 크기는 페이지 숫자(355×230×120)를 썼지만, 몸통 안쪽 폭(360mm)에 맞게 서랍통 바깥 폭을 줄였어요."
+ ],
+ "review": {
+  "rounds": [
+   "서랍 앞판이 사진보다 안쪽으로 들어가 있고 양옆 틈이 넓었어요 → 앞판을 거의 앞면까지 내고 틀의 경사면을 덮도록 키움. 나뭇결이 사진보다 흐려서 진하게 올림. 색 칩은 사진과 같음(#573C2F / #573B2E).",
+   "서랍 앞판 위치, 모서리의 45도 맞춤과 경사면, 옆판의 세로 나뭇결이 사진과 비슷해요. 색 칩도 사진과 같아요. 더 고치지 않았어요."
+  ],
+  "remaining": [
+   "나뭇결 무늬: 색과 결 방향은 맞지만, 결의 모양은 라이브러리 월넛 무늬라 실제 제품과 같지 않아요.",
+   "서랍 안쪽 크기(355×230×120mm)는 페이지 값대로 넣었지만, 서랍 레일과 안쪽 마감은 단순한 상자예요.",
+   "틀의 경사면 폭(13mm)과 서랍 앞판이 들어간 깊이(5mm)는 사진에서 잰 값이에요.",
+   "비교 카메라는 눈으로 맞춘 비슷한 각도예요. 비스듬한 사진은 각도가 조금 달라요."
+  ],
+  "verdict": "치수 정확, 모양·색이 사진과 가깝게 맞음. 서랍이 열리는 파일도 웹 뷰어에서 움직임 확인."
+ }
+}

@@ -1,0 +1,328 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=2887",
+  "brand": "라움에스알",
+  "name": "리얼트리 호텔 원목 침대 프레임",
+  "fetched": "2026-12-03"
+ },
+ "type": "bed",
+ "template": "bed_frame",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "SS",
+   "label": "SS",
+   "W": 1100,
+   "D": 2000,
+   "H": 1000,
+   "from": "page size table detail_02 tile 04",
+   "basis": {
+    "W": "frame_W",
+    "D": "frame_D",
+    "H": "frame_H"
+   }
+  },
+  {
+   "id": "Q",
+   "label": "Q",
+   "W": 1500,
+   "D": 2000,
+   "H": 1000,
+   "from": "page size table detail_02 tile 04",
+   "basis": {
+    "W": "frame_W",
+    "D": "frame_D",
+    "H": "frame_H"
+   }
+  },
+  {
+   "id": "K",
+   "label": "K",
+   "W": 1600,
+   "D": 2000,
+   "H": 1000,
+   "from": "page size table detail_02 tile 04",
+   "basis": {
+    "W": "frame_W",
+    "D": "frame_D",
+    "H": "frame_H"
+   }
+  },
+  {
+   "id": "LK",
+   "label": "LK",
+   "W": 1800,
+   "D": 2000,
+   "H": 1000,
+   "from": "page size table detail_02 tile 04",
+   "basis": {
+    "W": "frame_W",
+    "D": "frame_D",
+    "H": "frame_H"
+   }
+  }
+ ],
+ "options": [
+  {
+   "id": "frame",
+   "label": "프레임"
+  },
+  {
+   "id": "full",
+   "label": "헤드쿠션_매트리스",
+   "overrides": {
+    "parts.head_cushions.count": 2,
+    "parts.mattress.include": true
+   }
+  }
+ ],
+ "materials": {
+  "frame": {
+   "material": "wood-walnut",
+   "hex": "#593F2C",
+   "hex_from": "대표 사진 두 장의 옆판 색 평균 (정면 사진 #6C4D34, 옆 사진 #453022)",
+   "contrast": 0.6,
+   "label": "원목 · 월넛 색 (페이지 표기: 원목)"
+  },
+  "mattress": {
+   "material": "fabric-cotton",
+   "hex": "#F1EFE9",
+   "hex_from": "대표 사진의 매트리스 옆면"
+  },
+  "cushion": {
+   "material": "fabric-linen",
+   "hex": "#EFEBDD",
+   "hex_from": "대표 사진의 헤드쿠션 (페이지 설명: 직조 원단)"
+  },
+  "strap": {
+   "material": "fabric-linen",
+   "hex": "#E9E3D2",
+   "hex_from": "대표 사진의 쿠션 끈"
+  }
+ },
+ "parts": {
+  "rails": {
+   "h": {
+    "v": 170,
+    "from": "measured_photo",
+    "note": "round 3: main_08, rail is taller than the visible leg below it"
+   },
+   "t": {
+    "v": 25,
+    "from": "assumed"
+   },
+   "top_z": {
+    "v": 290,
+    "from": "measured_photo"
+   },
+   "platform_drop": {
+    "v": 40,
+    "from": "assumed"
+   }
+  },
+  "legs": {
+   "shape": "square_taper",
+   "r_top": {
+    "v": 30,
+    "from": "measured_photo",
+    "note": "main_08: corner post about 22 px = 59 mm wide at the rail (2.68 mm/px)"
+   },
+   "r_bottom": {
+    "v": 19,
+    "from": "measured_photo",
+    "note": "main_08: about 38 mm at the floor"
+   },
+   "taper": {
+    "v": "inside",
+    "from": "measured_photo",
+    "note": "outer faces vertical in main_08"
+   },
+   "post": {
+    "v": true,
+    "from": "measured_photo",
+    "note": "main_08 / main_04: the foot-end legs are corner posts that run up to the top of the rails"
+   }
+  },
+  "headboard": {
+   "type": {
+    "v": "panel",
+    "from": "measured_photo",
+    "note": "end stiles + 2 centre boards with a groove, main_04"
+   },
+   "t": {
+    "v": 35,
+    "from": "measured_photo",
+    "note": "main_05"
+   },
+   "stile_w": {
+    "v": 50,
+    "from": "measured_photo",
+    "note": "main_08 close-up: narrow end stile"
+   },
+   "panels": 2,
+   "cap_h": {
+    "v": 22,
+    "from": "measured_photo",
+    "note": "main_08 close-up: lighter cap rail across the top; the cushion straps end under it"
+   }
+  },
+  "mattress": {
+   "include": false,
+   "t": {
+    "v": 250,
+    "from": "assumed"
+   }
+  },
+  "head_cushions": {
+   "count": 0,
+   "w": {
+    "v": 600,
+    "from": "measured_photo",
+    "note": "main_08 close-up: pillow about 600 mm wide on the 1500 headboard"
+   },
+   "h": {
+    "v": 345,
+    "from": "measured_photo",
+    "note": "main_08 close-up"
+   },
+   "t": {
+    "v": 130,
+    "from": "assumed"
+   },
+   "strap_w": {
+    "v": 43,
+    "from": "measured_photo",
+    "note": "main_08 close-up"
+   },
+   "drop": {
+    "v": 70,
+    "from": "measured_photo",
+    "note": "main_08 close-up: about 50 mm of strap visible under the cap rail"
+   },
+   "strap": {
+    "v": "slot",
+    "from": "measured_photo",
+    "note": "main_08 close-up: straps come out from under the cap rail"
+   },
+   "power": {
+    "v": 6,
+    "from": "assumed",
+    "note": "review: 10 (sharper corners, as in main_04) brought back X-shaped ridges on the pad; 6 gives a smooth pillow"
+   }
+  }
+ },
+ "details": {
+  "glides": {
+   "h": 0
+  }
+ },
+ "motions": [],
+ "delivery": {
+  "brand": "라움에스알",
+  "product": "리얼트리_원목침대",
+  "file": "리얼트리침대_{size}_{option}",
+  "root_name": "REALTREE_bed"
+ },
+ "references": [
+  {
+   "image": "page/images/main_08.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 8,
+   "lens": 50,
+   "size": "Q",
+   "option": "full",
+   "crop": [
+    60,
+    380,
+    960,
+    900
+   ],
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      300,
+      740,
+      800,
+      810
+     ],
+     "label": "발치 옆판"
+    },
+    {
+     "role": "cushion",
+     "box": [
+      345,
+      470,
+      500,
+      540
+     ],
+     "label": "헤드쿠션"
+    },
+    {
+     "role": "mattress",
+     "box": [
+      250,
+      660,
+      800,
+      705
+     ],
+     "label": "매트리스 옆면"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_04.jpg",
+   "label": "옆 비스듬히",
+   "yaw": 36,
+   "elev": 7,
+   "lens": 45,
+   "size": "Q",
+   "option": "full",
+   "target_mm": [
+    250,
+    350,
+    520
+   ],
+   "fit": 0.62,
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      240,
+      690,
+      500,
+      730
+     ],
+     "label": "옆판"
+    }
+   ]
+  }
+ ],
+ "assumptions": [
+  "페이지의 프레임 치수(예: Q 1500×2000)를 프레임 바깥 크기로 맞췄어요. 실제 프레임은 매트리스보다 조금 클 수 있어 브랜드 확인이 필요해요.",
+  "헤드쿠션 옵션은 Q 페이지에만 '(Q) 헤드쿠션 2EA'로 나와 있어요. SS·K·LK 의 쿠션 개수와 크기는 페이지에서 확인하지 못해 '2개, 폭은 헤드보드에 맞게 자동으로 줄임'으로 가정했어요(SS는 쿠션 폭 520mm).",
+  "이불은 만들지 않았어요. 매트리스와 헤드쿠션은 단순한 형태예요.",
+  "나무 종류는 페이지 글에 '원목'으로만 나와 있어요. 무늬는 월넛 결 재질을 약하게 썼어요."
+ ],
+ "review": {
+  "rounds": [
+   "(이전 3번의 비교 결과: 색·쿠션 크기·옆판 높이를 고쳤지만 발치 모서리의 틈, 가는 다리, 쿠션 모양이 남았어요.)",
+   "(검수 뒤) 틀을 고쳤어요 → 발치 다리를 옆판 윗면까지 올라오는 모서리 기둥으로, 다리 굵기 60mm, 헤드보드 위쪽 가로대와 그 밑 틈(끈이 들어가는 곳), 쿠션을 네모난 베개 모양으로, SS에서 쿠션이 겹치던 문제(폭 자동 줄임).",
+   "(검수 뒤) 모서리 틈은 없어졌어요. 베개에 X자 주름처럼 보이는 모서리 선이 생겨서 둥글게 부푼 모양으로 바꾸고, 나무색이 사진보다 어둡고 붉어서 두 사진의 평균색으로 바꿨어요.",
+   "(검수 뒤) 모서리 기둥·베개 모양·색이 사진과 가까워졌어요. 헤드보드 가운데 판 사이 틈으로 뒤가 비쳐 밝은 줄로 보여서 뒤판을 대어 어두운 홈으로 바꿨어요. 베개 모서리를 더 각지게 해 봤지만 X자 주름이 다시 생겨 둥근 모양으로 되돌렸어요."
+  ],
+  "remaining": [
+   "이불은 만들지 않았어요. 매트리스는 반듯한 상자 모양의 대역이고, 헤드쿠션(베개)은 주름 없는 단순한 모양이에요(사진의 베개보다 모서리가 둥글어요).",
+   "헤드보드: 정면 사진에서는 거의 한 장의 판처럼 보이는데, 모델은 가운데 판 사이의 홈과 위쪽 가로대 밑 틈이 사진보다 뚜렷하게 보여요(확대 사진을 기준으로 만들었어요).",
+   "헤드쿠션은 Q 사진에서 잰 크기(폭 600mm)예요. SS·K·LK의 쿠션 개수와 크기는 페이지에 없어서 2개로 가정했고, SS는 겹치지 않도록 폭을 자동으로 520mm로 줄였어요. 브랜드 확인이 필요해요.",
+   "나무색은 사진 두 장의 평균(#593F2C)이에요. 정면 사진(#6C4D34)보다는 어둡고 옆 사진(#453022)보다는 밝아요.",
+   "나뭇결은 라이브러리 월넛 무늬예요. 실제 제품의 결 모양과 같지는 않아요.",
+   "끈은 헤드보드 위쪽 가로대 밑 틈으로 들어가는 것으로 만들었어요(확대 사진 기준). 끈 고정 방식은 확인하지 못했어요.",
+   "비교 카메라는 눈으로 맞춘 비슷한 각도예요."
+  ],
+  "verdict": "프레임은 사진과 가깝게 맞음(치수 정확, 모서리 틈 해결). 침구 포함 구성은 매트리스·쿠션이 단순 대역이라 참고용."
+ }
+}

@@ -1,0 +1,354 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=2986",
+  "brand": "라움에스알",
+  "name": "퓨어 체어",
+  "fetched": "2026-12-03"
+ },
+ "type": "chair",
+ "template": "chair_frame",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "std",
+   "label": "기본",
+   "W": 400,
+   "D": 490,
+   "H": 750,
+   "SH": 440,
+   "from": "page_text + spec drawing detail_01 tile 07",
+   "basis": {
+    "W": "leg_footprint_W"
+   },
+   "basis_note": "the drawing puts W 400 on the front leg footprint while the seat is drawn 450 wide: W cannot be the widest point",
+   "bbox_max": {
+    "W": {
+     "v": 510,
+     "from": "measured_photo",
+     "note": "main_01: back pad 270 px against the 250 px (450 mm) seat = about 486 mm; + rail and tolerance. A dining chair of this type is about 0.5 m wide."
+    }
+   }
+  }
+ ],
+ "options": [
+  {
+   "id": "cream",
+   "label": "크림",
+   "materials": {
+    "frame": {
+     "material": "paint-satin",
+     "hex": "#EAE6DD",
+     "hex_from": "페이지 색상 칩: 크림 (#EAE6DD). 사진에서는 조명 때문에 더 어둡게(#DCD5C5 정도) 보여요",
+     "label": "스틸 프레임 · 크림 도장"
+    }
+   }
+  },
+  {
+   "id": "walnut",
+   "label": "월넛",
+   "materials": {
+    "frame": {
+     "material": "wood-walnut",
+     "hex": "#3F302B",
+     "contrast": 0.5,
+     "label": "스틸 프레임 · 월넛 나무무늬 마감",
+     "hex_from": "페이지 색상 칩: 월넛",
+     "note": "steel frame with a wood-look finish (photos show a wood figure); library walnut texture at low contrast"
+    }
+   }
+  }
+ ],
+ "materials": {
+  "seat": {
+   "material": "leather-pu",
+   "hex": "#BDB3A4",
+   "hex_from": "대표 사진의 좌판·등받이 (페이지에 색상 칩이 없어 밝은 곳과 그늘의 평균)"
+  },
+  "glide": {
+   "material": "other-pp",
+   "hex": "#D8D4CA",
+   "hex_from": "가정"
+  }
+ },
+ "parts": {
+  "seat": {
+   "shape": "dshape",
+   "power": {
+    "v": 3.2,
+    "from": "measured_photo",
+    "note": "main_02: front edge nearly straight with round corners, back round (D shape)"
+   },
+   "w": {
+    "v": 450,
+    "from": "spec_drawing"
+   },
+   "d": {
+    "v": 450,
+    "from": "spec_drawing"
+   },
+   "t": {
+    "v": 45,
+    "from": "measured_photo",
+    "note": "main_01: seat side about 12 % of its width; 50 looked too thick next to the photo"
+   },
+   "crown": {
+    "v": 12,
+    "from": "assumed"
+   },
+   "edge_r": {
+    "v": 24,
+    "from": "measured_photo"
+   },
+   "bottom_r": {
+    "v": 22,
+    "from": "measured_photo"
+   },
+   "seam": {
+    "v": 0.5,
+    "from": "measured_photo",
+    "note": "seam line around the side in main_05"
+   }
+  },
+  "legs": {
+   "shape": "round_taper",
+   "r_top": {
+    "v": 14,
+    "from": "measured_photo",
+    "note": "main_01, 2.2 mm/px"
+   },
+   "r_bottom": {
+    "v": 8.5,
+    "from": "measured_photo"
+   },
+   "front": {
+    "foot_w": {
+     "v": 400,
+     "from": "spec_drawing",
+     "note": "W 400"
+    },
+    "top_w": {
+     "v": 350,
+     "from": "measured_photo"
+    },
+    "foot_y": {
+     "v": 0,
+     "from": "measured_photo"
+    },
+    "top_y": {
+     "v": 55,
+     "from": "measured_photo"
+    }
+   },
+   "rear": {
+    "foot_w": {
+     "v": 370,
+     "from": "measured_photo",
+     "note": "round 3 (main_03)"
+    },
+    "top_w": {
+     "v": 310,
+     "from": "measured_photo",
+     "note": "round 3: rear legs nearly upright, wide apart (main_03)"
+    },
+    "foot_y": {
+     "v": 25,
+     "from": "measured_photo"
+    },
+    "top_y": {
+     "v": 45,
+     "from": "assumed"
+    },
+    "to": "back"
+   }
+  },
+  "frame": {
+   "type": "v",
+   "h": {
+    "v": 22,
+    "from": "measured_photo"
+   },
+   "t": {
+    "v": 16,
+    "from": "assumed"
+   }
+  },
+  "back": {
+   "type": "pad_wrap",
+   "shape": "superellipse",
+   "power": {
+    "v": 2.5,
+    "from": "measured_photo"
+   },
+   "w": {
+    "v": 660,
+    "from": "measured_photo",
+    "note": "arc length: main_02 shows the pad wrapping about 160 degrees around the sitter"
+   },
+   "h": {
+    "v": 215,
+    "from": "measured_photo"
+   },
+   "t": {
+    "v": 52,
+    "from": "measured_photo",
+    "note": "main_02: thick rounded pad"
+   },
+   "bend_r": {
+    "v": 238,
+    "from": "measured_photo",
+    "note": "main_01: the wrapped back is about 486 mm wide in the front view -> outer radius about 240 (review round: 290 made the chair 600 wide)"
+   },
+   "tilt_deg": {
+    "v": 8,
+    "from": "measured_photo"
+   },
+   "crown": {
+    "v": 14,
+    "from": "assumed"
+   },
+   "edge_r": {
+    "v": 24,
+    "from": "measured_photo"
+   },
+   "seam": {
+    "v": 0.55,
+    "from": "measured_photo",
+    "note": "main_05"
+   },
+   "rail": {
+    "r": {
+     "v": 14,
+     "from": "measured_photo",
+     "note": "main_03: the rail is a band about 30 mm high (built as a round bar)"
+    },
+    "z": {
+     "v": 600,
+     "from": "measured_photo"
+    },
+    "end_inset": {
+     "v": 95,
+     "from": "measured_photo",
+     "note": "review: with 45 the rail ends showed as stubs beside the pad in the front view; main_01 shows no rail from the front"
+    }
+   }
+  }
+ },
+ "details": {
+  "glides": {
+   "h": {
+    "v": 3,
+    "from": "assumed"
+   }
+  }
+ },
+ "motions": [],
+ "delivery": {
+  "brand": "라움에스알",
+  "product": "퓨어_체어",
+  "file": "퓨어체어_{option}",
+  "root_name": "PURE_chair"
+ },
+ "references": [
+  {
+   "image": "page/images/main_01.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 3,
+   "lens": 80,
+   "option": "cream",
+   "crop": [
+    150,
+    300,
+    500,
+    820
+   ],
+   "chips": [
+    {
+     "role": "seat",
+     "box": [
+      260,
+      360,
+      400,
+      430
+     ],
+     "label": "등받이 가죽"
+    },
+    {
+     "role": "frame",
+     "box": [
+      210,
+      620,
+      220,
+      730
+     ],
+     "label": "앞다리"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_02.jpg",
+   "label": "위에서",
+   "yaw": -52,
+   "elev": 38,
+   "lens": 50,
+   "option": "cream",
+   "crop": [
+    150,
+    150,
+    900,
+    1000
+   ],
+   "chips": [
+    {
+     "role": "seat",
+     "box": [
+      480,
+      500,
+      620,
+      600
+     ],
+     "label": "좌판 가죽"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_03.jpg",
+   "label": "뒤 비스듬히",
+   "yaw": 138,
+   "elev": 6,
+   "lens": 70,
+   "option": "walnut",
+   "crop": [
+    280,
+    350,
+    780,
+    880
+   ]
+  }
+ ],
+ "assumptions": [
+  "페이지의 W400은 도면상 앞다리 바깥 폭이에요. 좌판은 도면대로 450, 등받이는 정면 사진에서 약 486mm 로 쟀어요. 모델의 가장 넓은 곳은 458mm 예요(검사 한도 510mm).",
+  "쿠션 색은 색상 칩이 없어 사진에서 뽑았어요. 프레임 색은 페이지 색상 칩 그대로 넣었어요.",
+  "월넛 프레임은 스틸에 나무무늬 마감으로 보여서 월넛 결 재질을 약하게 넣었어요."
+ ],
+ "review": {
+  "rounds": [
+   "(이전 3번의 비교: 등받이·뒷다리·좌판을 고쳤지만 등받이 봉 끝이 양옆으로 튀어나와 전체 폭이 600mm 가 됐어요.)",
+   "(검수 뒤) 틀을 고쳤어요 → 봉이 등받이 쿠션 위에서 끝나도록(쿠션 길이에서 자동 계산), 등받이 감김 반지름 240mm, 좌판을 앞은 반듯하고 뒤는 둥근 모양으로 더 두껍게, 월넛 프레임에 나무무늬, 프레임 색은 페이지 칩대로.",
+   "(검수 뒤) 전체 폭이 480mm로 줄었어요(이전 600mm). 정면에서 봉 끝이 등받이 옆으로 삐져나와 보여서 봉을 더 짧게 하고, 좌판이 사진보다 두꺼워 45mm로 줄이고, 뒤쪽 비교 각도를 다시 맞췄어요.",
+   "(검수 뒤, 확인만) 전체 폭 458mm(한도 510mm 안). 정면에서 봉이 더 이상 삐져나오지 않아요. 등받이 모양과 뒤쪽 띠는 틀의 한계라 여기서 멈췄어요."
+  ],
+  "remaining": [
+   "등받이 뒤의 띠: 실제 제품은 등받이를 감싸는 넓적한 띠(높이 약 30mm)이고 뒷다리가 그 띠로 부드럽게 이어져요. 모델은 둥근 봉이 뒷다리 위에 얹힌 모양이에요. 이 부분은 지금 틀로는 못 만들어요.",
+   "등받이 쿠션 모양: 사진은 위아래가 볼록한 타원인데, 모델은 아래쪽 가운데가 살짝 들어간 강낭콩 모양으로 보여요.",
+   "좌판: 사진보다 조금 두껍고 둥글어요. 박음질 선은 없어요.",
+   "월넛 프레임 색: 모델에는 페이지 색상 칩(#3F302B)을 넣었어요. 사진에서는 그보다 밝은 갈색으로 보여요.",
+   "다리가 사진보다 조금 가늘어 보여요.",
+   "페이지의 폭 400mm는 앞다리 폭이에요. 의자 전체 폭은 정면 사진에서 약 486mm로 쟀는데 모델은 458mm예요(등받이가 사진보다 28mm쯤 좁아요. 검사 한도는 510mm).",
+   "비교 카메라는 눈으로 맞춘 비슷한 각도예요."
+  ],
+  "verdict": "치수는 맞지만 모양은 \"비슷한\" 수준. 납품용 아님(등받이 띠와 곡선은 틀을 더 만들어야 해요)."
+ }
+}

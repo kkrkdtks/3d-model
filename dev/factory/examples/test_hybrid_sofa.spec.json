@@ -1,0 +1,96 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=2852",
+  "brand": "시험",
+  "name": "두오 소파 (혼합 방식 배선 시험: 입력은 다른 구성의 AI 원본)",
+  "fetched": "2026-12-03"
+ },
+ "type": "sofa",
+ "template": "hybrid_soft",
+ "mode": "hybrid",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "3p",
+   "label": "3인",
+   "W": 2000,
+   "D": 1100,
+   "H": 840,
+   "from": "상세페이지 크기 안내 그림(움직이는 그림의 한 장면): 두오 3인 W2000 * D1100 * H840 (헤드 올릴 시 1050)"
+  }
+ ],
+ "options": [
+  {
+   "id": "ai",
+   "label": "AI원본색"
+  }
+ ],
+ "materials": {
+  "legs": {
+   "material": "other-pp",
+   "hex": "#1E1D1C",
+   "hex_from": "가정 (어두운 플라스틱 발)"
+  }
+ },
+ "hybrid": {
+  "input": "input/duo_ai.glb",
+  "normalize": "tripo_raw",
+  "front": "+z",
+  "base_cut_mm": {
+   "v": 35,
+   "from": "assumed",
+   "note": "height where the AI's feet end"
+  },
+  "target_tris": 120000,
+  "size_tolerance_mm": 10,
+  "legs": {
+   "shape": "round_taper",
+   "r_top": 28,
+   "r_bottom": 24,
+   "positions": [
+    [
+     -880,
+     -150
+    ],
+    [
+     880,
+     -420
+    ],
+    [
+     -860,
+     540
+    ],
+    [
+     860,
+     540
+    ]
+   ]
+  }
+ },
+ "motions": [],
+ "delivery": {
+  "brand": "시험",
+  "product": "두오소파_혼합시험",
+  "file": "두오소파_혼합시험_{option}",
+  "root_name": "DUO_sofa",
+  "max_tex": 2048
+ },
+ "references": [],
+ "assumptions": [
+  "이 시험의 입력은 스튜디오에서 크기를 맞추지 않은 AI 원본(두오 스윙 구성)이라, 페이지의 3인 치수와 같은 제품이 아니에요. 폭만 2000mm 로 맞추고 깊이·높이는 검사만 했어요.",
+  "새 다리 위치는 눈대중이에요."
+ ],
+ "review": {
+  "rounds": [
+   "배선 시험 1번: 받침 자르기·바닥판·새 다리·압축·뷰어까지 돌아가는지 확인했어요.",
+   "(검수 뒤) 치수를 '모델에서 베낀 값' 대신 페이지의 실제 치수(3인 2000×1100×840)로 바꿨어요. 그 결과 깊이·높이가 맞지 않아 검사에서 걸렸어요(입력이 다른 구성의 AI 원본이기 때문). 검사가 제대로 작동한다는 뜻이에요."
+  ],
+  "remaining": [
+   "이 파일은 납품용이 아니에요. 페이지 치수와 맞지 않아요(깊이 약 1298 / 페이지 1100, 높이 약 783 / 페이지 840).",
+   "쿠션은 AI 모델 그대로예요. 솔기·파이핑 정리, 색 바꾸기, 크기 옵션(3인→4인), 움직임은 아직 못 해요.",
+   "미리보기에서 긴 의자(카우치) 앞쪽 아래로 새 다리와 어두운 바닥판이 보여요. 다리 위치를 사진에 맞춰 잡지 않았어요."
+  ],
+  "verdict": "시험용. 소파는 아직 납품할 수 있는 길이 아니에요."
+ }
+}

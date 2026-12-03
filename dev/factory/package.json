@@ -1,0 +1,20 @@
+{
+  "name": "furniture-model-factory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Spec-driven parametric furniture GLB factory (compression, validation and viewer checks)",
+  "dependencies": {
+    "@google/model-viewer": "3.5.0",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "meshoptimizer": "0.25.0",
+    "sharp": "0.34.4"
+  },
+  "scripts": {
+    "viewer-setup": "npm install --no-save playwright && npx playwright install chromium"
+  },
+  "//": "Playwright + Chromium are needed for tools/viewer_check.cjs but are not a dependency: they are preinstalled in Claude cloud sessions (never run \"playwright install\" there). On a fresh machine run: npm run viewer-setup"
+}

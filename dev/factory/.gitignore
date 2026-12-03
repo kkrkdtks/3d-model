@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+__pycache__/
+# caches filled by fetch_assets.py (CC0 downloads)
+assets/hdri/
+assets/polyhaven/
+# assets/NotoSansKR.ttf and assets/NotoSansKR-LICENSE.txt ARE committed (labels on comparison sheets need a Korean font)
+jobs/
