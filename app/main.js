@@ -1572,7 +1572,7 @@ function qcReport(qc) {
   if (qc.bytes > QC_LIMITS.bytes) notes.push('15MB 초과 (Shopify는 자동 재압축)');
   if (maxTex > QC_LIMITS.texture) notes.push(`텍스처 ${QC_LIMITS.texture}px 초과`);
   if (qc.images.some((im) => im.mime === 'image/webp')) notes.push('WebP 텍스처 (아마존은 PNG·JPG만: 호환 모드)');
-  if (qc.animations) notes.push('애니메이션 포함');
+  if (qc.animations) notes.push(`움직임 ${qc.animations}개 유지`);
   if (c.warnings) notes.push(`검사 경고 ${c.warnings}개`);
   const title = [
     `정점 ${fmtInt(qc.vertices)} · 프리미티브 ${qc.primitives} · 재질 ${qc.materials}`,

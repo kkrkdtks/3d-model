@@ -340,6 +340,104 @@ export function facesOfParts(faceLabels, parts) {
   return selectFaces(faceLabels, parts);
 }
 
+// ---------- models that move (node animations: a headrest that folds, an arm that tilts) ----------
+
+/** True when the file has animation clips that move nodes. */
+export function hasMotion(doc) {
+  return doc.getRoot().listAnimations().some((a) => a.listChannels().some((c) => c.getTargetNode()));
+}
+
+/** Names of the clips, for the screen. */
+export const motionClips = (doc) => doc.getRoot().listAnimations().map((a) => a.getName() || '이름 없음');
+
+/**
+ * Remember where every node sits (parent, position, turn, scale) and the output transform, in extras
+ * that travel with each copy of the document. The work is done on plain geometry in the output frame;
+ * restoreMotion puts every piece back onto its node in the written copy, so the clips still fit.
+ */
+function noteRestPose(doc, xf) {
+  const root = doc.getRoot(), nodes = root.listNodes();
+  const scene = root.getDefaultScene() || root.listScenes()[0];
+  nodes.forEach((n, i) => {
+    const parent = n.getParentNode();
+    n.setExtras({ ...n.getExtras(), motionRest: { id: i, parent: parent ? nodes.indexOf(parent) : -1, t: [...n.getTranslation()], r: [...n.getRotation()], s: [...n.getScale()] } });
+  });
+  scene.setExtras({ ...scene.getExtras(), motionFrame: { scale: [...xf.scale], offset: [...xf.offset] } });
+}
+
+const homeOf = (s) => (s.home === undefined ? {} : { home: s.home });
+
+/** Faces (sorted, global numbering) split by the node their source hangs on: [[home, faces], ...]. */
+function facesByHome(sources, faces) {
+  const by = new Map();
+  for (const [s, local] of facesBySource(sources, faces)) {
+    if (!by.has(s.home)) by.set(s.home, []);
+    const list = by.get(s.home);
+    for (const f of local) list.push(f + s.faceOffset);
+  }
+  return [...by.entries()];
+}
+
+/** Inverse of an affine 4×4 matrix (column-major). */
+function invertAffine(m) {
+  const a = m[0], b = m[1], c = m[2], d = m[4], e = m[5], f = m[6], g = m[8], h = m[9], i = m[10];
+  const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g;
+  const det = a * A + b * B + c * C || 1;
+  const r = [A / det, (c * h - b * i) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, (c * d - a * f) / det, C / det, (b * g - a * h) / det, (a * e - b * d) / det];
+  const tx = m[12], ty = m[13], tz = m[14];
+  return [r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0,
+    -(r[0] * tx + r[3] * ty + r[6] * tz), -(r[1] * tx + r[4] * ty + r[7] * tz), -(r[2] * tx + r[5] * ty + r[8] * tz), 1];
+}
+
+/**
+ * In a copy about to be written: the nodes go back to where they were, under one "frame" node that
+ * carries the output transform (real size, standing on the floor), and every piece moves from the
+ * output frame into the mesh of the node it came from. The animation clips are untouched and fit again.
+ */
+function restoreMotion(doc, liftM = 0) {
+  const root = doc.getRoot();
+  const scene = root.getDefaultScene() || root.listScenes()[0];
+  const frame = scene && scene.getExtras()?.motionFrame;
+  if (!frame) return false;
+  const byId = new Map();
+  for (const n of root.listNodes()) if (n.getExtras()?.motionRest) byId.set(n.getExtras().motionRest.id, n);
+  const top = doc.createNode('frame').setScale(frame.scale).setTranslation(frame.offset);
+  scene.addChild(top);
+  for (const n of byId.values()) {
+    const r = n.getExtras().motionRest;
+    n.setTranslation(r.t).setRotation(r.r).setScale(r.s);
+    const parent = r.parent >= 0 ? byId.get(r.parent) : top;
+    if (n.getParentNode() !== parent) {
+      if (scene.listChildren().includes(n)) scene.removeChild(n);
+      parent.addChild(n);
+    }
+  }
+  const meshOf = new Map();
+  for (const mesh of root.listMeshes())
+    for (const p of mesh.listPrimitives()) {
+      const { home, ...extras } = p.getExtras() || {};
+      const node = byId.get(home);
+      if (!node) continue;
+      transformPrimitive(p, invertAffine(node.getWorldMatrix()));
+      mesh.removePrimitive(p);
+      if (!meshOf.has(node)) meshOf.set(node, doc.createMesh(node.getName()));
+      meshOf.get(node).addPrimitive(p.setExtras(extras));
+    }
+  for (const n of byId.values()) {
+    const old = n.getMesh();
+    // anything that is not a moving piece (lines, points: rare) stays in the output frame
+    if (old && old.listPrimitives().length) scene.addChild(doc.createNode(old.getName()).setMesh(old).setTranslation([0, liftM, 0]));
+    n.setMesh(meshOf.get(n) || null);
+    const { motionRest, ...extras } = n.getExtras();
+    n.setExtras(extras);
+  }
+  // the floor gap last: the pieces were placed against the frame as it stands on the floor
+  top.setTranslation([frame.offset[0], frame.offset[1] + liftM, frame.offset[2]]);
+  const { motionFrame, ...extras } = scene.getExtras();
+  scene.setExtras(extras);
+  return true;
+}
+
 /**
  * Put the document into the output frame and keep what stays as generated.
  * xf: outputTransform (model units -> metres, standing on the floor). groups: [{ parts }] that
@@ -353,7 +451,10 @@ export function prepareOutput(doc, analysis, xf, groups, opts = {}) {
   const sources = analysis.sources || [{ prim: analysis.prim, mesh: analysis.mesh, world: analysis.world, faceOffset: 0, faceCount: faceLabels.length }];
   const buffer = doc.getRoot().listBuffers()[0];
   const out = xfMatrix(xf);
+  const motion = hasMotion(doc) && sources.every((s) => s.node);
+  if (motion) noteRestPose(doc, xf);
   for (const s of sources) {
+    if (motion) s.home = s.node.getExtras().motionRest.id;
     s.A = mulMat4(out, s.world);
     s.index = indexArray(s.prim);
     s.material = s.prim.getMaterial();
@@ -371,7 +472,7 @@ export function prepareOutput(doc, analysis, xf, groups, opts = {}) {
     compactPrimitive(p);
     transformPrimitive(p, s.A);
     const fine = keptNormals(p, s, o);
-    p.setExtras({ group: 'rest', ...(fine ? { normals: 'fine' } : {}) });
+    p.setExtras({ group: 'rest', ...(fine ? { normals: 'fine' } : {}), ...homeOf(s) });
     rest.push(p);
   }
   // whatever else is in the file (lines, points: rare) and all node transforms -> plain metres at the scene root
@@ -391,7 +492,7 @@ export function prepareOutput(doc, analysis, xf, groups, opts = {}) {
       if (!m.listParents().some((q) => q !== doc.getRoot())) m.dispose();
     }
   }
-  return { doc, analysis, sources, xf, mesh, rest, buffer, opts: o, shown: [] };
+  return { doc, analysis, sources, xf, mesh, rest, buffer, opts: o, shown: [], motion };
 }
 
 /**
@@ -410,15 +511,23 @@ export function groupPrimitive(ctx, group, { reskin, size = null, gloss = false 
   if (!faces.length) return null;
   const extras = { group: group.name, size: size ? { w: size.w ?? null, d: size.d ?? null } : null };
   if (reskin) {
-    const simplify = madeFaces(ctx.sources, faces) ? 1 : opts.simplify;
-    const geo = reskinGeometry(analysis.welded, faces, { ...opts, simplify, xf, size, sizeBox: group.sizeBox || null, hold: group.hold || null, minY: group.minY ?? null, axes: analysis.axes, gloss: gloss ? GLOSS_FAIR : false });
-    const p = doc.createPrimitive()
-      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(geo.position).setBuffer(buffer))
-      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(geo.normal).setBuffer(buffer))
-      .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(geo.uv.slice()).setBuffer(buffer))
-      .setIndices(doc.createAccessor().setType('SCALAR').setArray(geo.index).setBuffer(buffer))
-      .setExtras(gloss ? { ...extras, normals: 'fine' } : extras);
-    return { prim: p, prims: [p], uvMeters: geo.uv, uvFold: geo.uvFold };
+    // a model that moves: one piece per moving part (node), so each can go back onto its own hinge
+    const pieces = ctx.motion ? facesByHome(ctx.sources, faces) : [[null, faces]];
+    let sizeBox = group.sizeBox || null;
+    if (size && !sizeBox && pieces.length > 1) sizeBox = bboxOf(transformPositions(compactIndexed(analysis.welded.pos, trianglesOf(analysis.welded.index, faces)).pos, xf));
+    const skins = pieces.map(([home, own]) => {
+      const simplify = madeFaces(ctx.sources, own) ? 1 : opts.simplify;
+      const geo = reskinGeometry(analysis.welded, own, { ...opts, simplify, xf, size, sizeBox, hold: group.hold || null, minY: group.minY ?? null, axes: analysis.axes, gloss: gloss ? GLOSS_FAIR : false });
+      const ex = { ...extras, ...(gloss ? { normals: 'fine' } : {}), ...(home === null ? {} : { home }) };
+      const p = doc.createPrimitive()
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(geo.position).setBuffer(buffer))
+        .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(geo.normal).setBuffer(buffer))
+        .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(geo.uv.slice()).setBuffer(buffer))
+        .setIndices(doc.createAccessor().setType('SCALAR').setArray(geo.index).setBuffer(buffer))
+        .setExtras(ex);
+      return { prim: p, uvMeters: geo.uv, uvFold: geo.uvFold };
+    });
+    return { prim: skins[0].prim, prims: skins.map((k) => k.prim), uvMeters: skins[0].uvMeters, uvFold: skins[0].uvFold, skins };
   }
   // the parts' own triangles and texture: one primitive per source they come from
   const prims = [], from = [];
@@ -448,7 +557,7 @@ export function groupPrimitive(ctx, group, { reskin, size = null, gloss = false 
   }
   prims.forEach((p, i) => {
     const fine = keptNormals(p, from[i], opts);
-    p.setExtras(fine ? { ...extras, normals: 'fine' } : extras);
+    p.setExtras({ ...extras, ...(fine ? { normals: 'fine' } : {}), ...homeOf(from[i]) });
   });
   return { prim: prims[0], prims, sources: from };
 }
@@ -556,6 +665,8 @@ export function straightenDocument(doc, deg) {
   const turn = doc.createNode('straighten').setRotation([0, Math.sin(t), 0, Math.cos(t)]);
   for (const c of scene.listChildren()) { scene.removeChild(c); turn.addChild(c); }
   scene.addChild(turn);
+  // a model that moves keeps its nodes (the clips turn them): the turn stays as a node above them all
+  if (hasMotion(doc)) return;
   // a mesh drawn by several nodes gets its own copy per node, so each is baked once
   const owner = new Map();
   const walk = (n, fn) => { fn(n); for (const c of n.listChildren()) walk(c, fn); };
@@ -714,8 +825,11 @@ export const uvFor = (geo, def) => (grainFolds(def) && geo.uvFold) || geo.uv || 
 
 /** Point a re-skinned group at a material, scaling its metre UVs to the material's tile size. */
 export function applyToGroup(doc, group, mat, def, opts = {}) {
-  group.prim.getAttribute('TEXCOORD_0').setArray(tileUV(uvFor(group, def), def, opts.rotate || 0));
-  group.prim.setMaterial(mat);
+  // a model that moves has one piece per moving part (group.skins)
+  for (const g of group.skins || [group]) {
+    g.prim.getAttribute('TEXCOORD_0').setArray(tileUV(uvFor(g, def), def, opts.rotate || 0));
+    g.prim.setMaterial(mat);
+  }
 }
 
 /**
@@ -779,7 +893,8 @@ export async function encodeVariant(io, doc, opts = {}) {
   const { meshopt = true, liftM = 0, fineNormals = false } = opts;
   const copy = cloneDocument(doc);
   dropUnusedMaterials(copy);
-  liftDocument(copy, liftM);
+  // a model that moves is lifted as a whole by its frame node, so pieces and hinges rise together
+  if (!restoreMotion(copy, liftM)) liftDocument(copy, liftM);
   if (opts.raw) {
     // no compression: plain float geometry, images as they are
     await copy.transform(prune({ keepExtras: true }));
