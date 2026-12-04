@@ -1,0 +1,182 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "",
+  "brand": "시험",
+  "name": "시험용 거실장 (상세페이지 없음, 틀 확인용)",
+  "fetched": "2026-12-03"
+ },
+ "type": "cabinet",
+ "template": "cabinet",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "1600",
+   "label": "1600",
+   "W": 1600,
+   "D": 400,
+   "H": 750,
+   "basis": {
+    "D": "body_D"
+   },
+   "overrides": {
+    "parts.bays": [
+     {
+      "type": "doors",
+      "w": 2
+     },
+     {
+      "type": "drawers",
+      "w": 1.2,
+      "count": 3
+     },
+     {
+      "type": "door",
+      "w": 1,
+      "hinge": "R"
+     }
+    ]
+   },
+   "bbox_max": {
+    "D": {
+     "v": 430,
+     "from": "assumed",
+     "note": "body 400 + bar handles sticking out about 23 mm (made-up test product)"
+    }
+   }
+  },
+  {
+   "id": "2000",
+   "label": "2000",
+   "W": 2000,
+   "D": 400,
+   "H": 750,
+   "basis": {
+    "D": "body_D"
+   },
+   "overrides": {
+    "parts.bays": [
+     {
+      "type": "doors",
+      "w": 2
+     },
+     {
+      "type": "drawers",
+      "w": 1.2,
+      "count": 3
+     },
+     {
+      "type": "open",
+      "w": 1,
+      "count": 1
+     },
+     {
+      "type": "door",
+      "w": 1,
+      "hinge": "R"
+     }
+    ]
+   },
+   "bbox_max": {
+    "D": {
+     "v": 430,
+     "from": "assumed",
+     "note": "body 400 + bar handles sticking out about 23 mm (made-up test product)"
+    }
+   }
+  }
+ ],
+ "options": [
+  {
+   "id": "oak",
+   "label": "오크",
+   "materials": {
+    "body": {
+     "material": "wood-oak",
+     "hex": "#C29A6B",
+     "hex_from": "시험용 (기본 색)"
+    }
+   }
+  },
+  {
+   "id": "white",
+   "label": "화이트",
+   "materials": {
+    "body": {
+     "material": "paint-matte",
+     "hex": "#EFEFEC",
+     "hex_from": "시험용 (기본 색)"
+    },
+    "legs": {
+     "material": "wood-oak",
+     "hex": "#C29A6B",
+     "hex_from": "시험용 (기본 색)"
+    }
+   }
+  }
+ ],
+ "materials": {
+  "handle": {
+   "material": "metal-hairline",
+   "hex": "#2A2A2B",
+   "hex_from": "시험용 (기본 색)"
+  }
+ },
+ "parts": {
+  "body": {
+   "t": 18,
+   "top_overhang": 10,
+   "top_t": 22
+  },
+  "base": {
+   "type": "legs",
+   "h": 160,
+   "inset": 40
+  },
+  "legs": {
+   "shape": "round_taper",
+   "r_top": 17,
+   "r_bottom": 10
+  },
+  "fronts": {
+   "gap": 3,
+   "t": 18,
+   "style": "overlay"
+  },
+  "handles": {
+   "type": "bar",
+   "length": 128,
+   "z": "centre"
+  }
+ },
+ "motions": [
+  {
+   "kind": "doors_open",
+   "angle": 95
+  },
+  {
+   "kind": "drawers_open",
+   "travel": 220
+  }
+ ],
+ "delivery": {
+  "brand": "시험",
+  "product": "시험용_거실장",
+  "file": "시험거실장_{size}_{option}",
+  "root_name": "TEST_cabinet",
+  "static_open": true,
+  "open_suffix": "_열림"
+ },
+ "references": [],
+ "assumptions": [
+  "실제 제품이 아니라 수납장 틀이 동작하는지 보는 시험용이에요."
+ ],
+ "review": {
+  "rounds": [],
+  "remaining": [
+   "실제 제품 페이지로 검증하지 않았어요."
+  ],
+  "verdict": "시험용 (납품용 아님)"
+ }
+}

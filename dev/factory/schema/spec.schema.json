@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "furniture-spec/1",
+  "title": "Furniture product spec (one file per product, drives every size x option variant)",
+  "type": "object",
+  "required": ["schema", "source", "type", "template", "sizes", "options", "delivery"],
+  "$defs": {
+    "provenance": {"enum": ["page_text", "spec_drawing", "measured_photo", "assumed", "owner"],
+      "description": "page_text = written on the page; spec_drawing = read from a dimension drawing; measured_photo = scaled from a photo using a known W/D/H (expect +-5..10 mm); assumed = not visible anywhere; owner = told by the owner"},
+    "value": {"description": "A number / string, or the same with its provenance. Use the object form for EVERY number that is not a template default.",
+      "oneOf": [{"type": ["number", "string", "boolean"]},
+                {"type": "object", "required": ["v", "from"], "properties": {"v": {}, "from": {"$ref": "#/$defs/provenance"}, "note": {"type": "string", "description": "which image / tile, the px scale used, conflicts"}}}]},
+    "material": {"type": "object", "required": ["material"], "properties": {
+      "material": {"type": "string", "description": "studio id (wood-walnut, stone-ceramic, paint-satin, metal-hairline, leather-pu, fabric-boucle ...), ph:<polyhaven slug>, or swatch:<id>. See docs/MATERIALS.md"},
+      "hex": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "average colour the part must have"},
+      "hex_from": {"type": "string", "description": "REQUIRED when hex is given: page chip (tile + box), photo region, or 'assumed'"},
+      "contrast": {"type": "number", "description": "0..2 strength of the texture's own pattern (default 1)"},
+      "scale": {"type": "number"}, "roughness": {"type": "number"}, "grain": {"enum": ["x", "y", "z"]}, "note": {"type": "string"},
+      "label": {"type": "string", "description": "what the PAGE calls this material, Korean, e.g. '고무나무 원목 · 월넛 색'. Printed in 납품메모.md; the library id is only the texture used."}}}
+  },
+  "properties": {
+    "schema": {"const": "furniture-spec/1"},
+    "source": {"type": "object", "required": ["brand", "name"], "properties": {"url": {"type": "string"}, "brand": {"type": "string"}, "name": {"type": "string"}, "fetched": {"type": "string"}}},
+    "type": {"enum": ["table", "chair", "stool", "bench", "bed", "cabinet", "sofa", "rug", "other"]},
+    "template": {"enum": ["table_4leg", "table_pedestal", "chair_frame", "bench_stool", "bed_frame", "cabinet", "rug", "hybrid_soft"]},
+    "mode": {"enum": ["rebuild", "hybrid"], "description": "rebuild = route A (parametric, hard surface); hybrid = route B (AI cushions kept, base rebuilt)"},
+    "floor_lift_mm": {"type": "number", "description": "raise the model above the floor at export (the studio app's default is 10; 0 = on the floor)"},
+    "sizes": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "W", "D", "H"], "properties": {
+      "id": {"type": "string"}, "label": {"type": "string", "description": "used in file names"},
+      "W": {"type": "number"}, "D": {"type": "number"}, "H": {"type": "number"}, "SH": {"type": "number", "description": "seat height (chairs)"},
+      "from": {"type": "string", "description": "where the size was read"},
+      "basis": {"type": "object", "description": "when the page's number is NOT the bounding box: axis -> measure name the template reports (leg_footprint_W, seat_W, frame_W/D/H, body_D)"},
+      "bbox_max": {"type": "object", "description": "REQUIRED next to basis when the product really is larger than the page number: axis -> largest outer size allowed in mm (value form with provenance, e.g. {\"W\": {\"v\": 520, \"from\": \"spec_drawing\", \"note\": \"seat 450 + back rail\"}}). Without it the outer size may not exceed the page number. QC FAILS when the bounding box is larger."},
+      "overrides": {"type": "object", "description": "per-size consequences: dotted spec path -> value, e.g. {\"motions.0.open_W\": 1500} or {\"parts.bays\": [...]}. Everything not overridden follows the template's per-size rule."}}}},
+    "options": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id"], "properties": {
+      "id": {"type": "string"}, "label": {"type": "string"},
+      "materials": {"type": "object", "description": "role -> material (roles are listed in each template's docstring)", "additionalProperties": {"$ref": "#/$defs/material"}},
+      "overrides": {"type": "object", "description": "option-specific geometry switches, e.g. {\"parts.head_cushions.count\": 2}"}}}},
+    "materials": {"type": "object", "description": "role -> material shared by all options", "additionalProperties": {"$ref": "#/$defs/material"}},
+    "parts": {"type": "object", "description": "geometry parameters in mm / degrees; the fields each template reads are in its docstring. Leaves use the value form with provenance."},
+    "details": {"type": "object", "description": "detail switches (docs/DETAILS.md): glides, piping, seams ..."},
+    "motions": {"type": "array", "items": {"type": "object", "description": "either a template kind ({\"kind\": \"extension_leaf\"|\"doors_open\"|\"drawers_open\", ...}) or explicit tracks: {clip, reverse_clip, frames, tracks:[{part, type: slide|rotate, axis, pivot:[mm], keys:[[frame, mm or deg]]}]}"}},
+    "hybrid": {"type": "object", "description": "mode hybrid only, see templates/hybrid_soft.py"},
+    "delivery": {"type": "object", "required": ["brand", "product", "file"], "properties": {
+      "brand": {"type": "string"}, "product": {"type": "string"},
+      "file": {"type": "string", "description": "pattern with {product} {size} {option} {size_id} {option_id}"},
+      "root_name": {"type": "string"}, "static_open": {"type": "boolean", "description": "also write a static file in the opened pose"}, "open_suffix": {"type": "string"}, "max_tex": {"type": "number"}}},
+    "references": {"type": "array", "description": "photos to compare against", "items": {"type": "object", "required": ["image", "yaw", "elev"], "properties": {
+      "image": {"type": "string"}, "crop": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}, "label": {"type": "string"},
+      "yaw": {"type": "number", "description": "0 = straight front; positive = the camera moves to the VIEWER'S right, so you see the side that is on the right in a front photo"},
+      "chips": {"type": "array", "description": "colour chips drawn under the pair: {role, box:[x0,y0,x1,y1] in the ORIGINAL photo's pixels (a lit, flat area of that part), label}. The sheet shows the photo sample next to the hex of that role.", "items": {"type": "object", "required": ["role"]}},
+      "elev": {"type": "number"}, "lens": {"type": "number"}, "fit": {"type": "number"}, "target_mm": {"type": "array"},
+      "size": {"type": "string"}, "option": {"type": "string"}, "pose": {"enum": ["anim", "open"]}}}},
+    "assumptions": {"type": "array", "items": {"type": "string"}, "description": "Korean sentences for the owner: everything that was decided without evidence"},
+    "review": {"type": "object", "properties": {"rounds": {"type": "array", "items": {"type": "string"}}, "remaining": {"type": "array", "items": {"type": "string"}}, "verdict": {"type": "string"}}}
+  }
+}

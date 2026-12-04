@@ -1,0 +1,260 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=3047",
+  "brand": "라움에스알",
+  "name": "아르 포세린 세라믹 원형식탁",
+  "fetched": "2026-12-03"
+ },
+ "type": "table",
+ "template": "table_pedestal",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "1000",
+   "label": "1000",
+   "W": 1000,
+   "D": 1000,
+   "H": 750,
+   "from": "spec drawing detail_24 (Ø1000 x 750)"
+  },
+  {
+   "id": "1100",
+   "label": "1100",
+   "W": 1100,
+   "D": 1100,
+   "H": 750,
+   "from": "spec drawing detail_24 (Ø1100 x 750)"
+  }
+ ],
+ "options": [
+  {
+   "id": "walnut",
+   "label": "월넛",
+   "materials": {
+    "frame": {
+     "material": "wood-oak",
+     "hex": "#4C3223",
+     "contrast": 1.0,
+     "label": "월넛 색 나뭇결 마감",
+     "hex_from": "페이지 확대 사진(detail_20 tile 04)의 나무 부분 평균 색",
+     "note": "the brand's own close-up is only 380 x 250 px / 16 cm: too small to tile on the cone (it showed as blurry bands). Library open-grain wood with the swatch's mean colour instead; grain runs up the cone"
+    },
+    "top": {
+     "material": "stone-ceramic",
+     "hex": "#E1DED7",
+     "hex_from": "페이지 색상 칩: 상판 매트 그레이",
+     "contrast": 0.5
+    }
+   }
+  },
+  {
+   "id": "cream",
+   "label": "크림",
+   "materials": {
+    "frame": {
+     "material": "paint-matte",
+     "hex": "#F0EEE2",
+     "hex_from": "페이지 색상 칩: 프레임 크림"
+    },
+    "top": {
+     "material": "stone-ceramic",
+     "hex": "#E6DFCC",
+     "hex_from": "페이지 색상 칩: 상판 매트 베이지",
+     "contrast": 0.5
+    }
+   }
+  }
+ ],
+ "materials": {
+  "glide": {
+   "material": "other-pp",
+   "hex": "#B9B6AE",
+   "hex_from": "가정 (발굽이 사진에 거의 안 보임)"
+  }
+ },
+ "parts": {
+  "top": {
+   "shape": "round",
+   "edge": {
+    "v": "roundover",
+    "from": "page_text",
+    "note": "라운드 엣지 마감 (detail_20)"
+   },
+   "edge_size": {
+    "v": 3,
+    "from": "assumed"
+   },
+   "ceramic": {
+    "t": {
+     "v": 6,
+     "from": "spec_drawing",
+     "note": "6T 포세린 통세라믹"
+    },
+    "sub_t": {
+     "v": 15,
+     "from": "spec_drawing",
+     "note": "15T 고강도 MDF, total 21"
+    },
+    "sub_inset": {
+     "v": 0.5,
+     "from": "assumed"
+    },
+    "sub_edge": {
+     "v": "knife",
+     "from": "spec_drawing",
+     "note": "slanted underside in the side drawing"
+    },
+    "sub_edge_size": {
+     "v": 30,
+     "from": "measured_photo",
+     "note": "drawing"
+    },
+    "sub_edge_lip": {
+     "v": 8,
+     "from": "measured_photo",
+     "note": "round 2: main_01 shows a dark band under the ceramic line before the slant"
+    }
+   }
+  },
+  "column": {
+   "r_top": {
+    "v": 175,
+    "from": "measured_photo",
+    "note": "round 2: CONFLICT. drawing 128, cream photo main_03 148, exploded gif 175, walnut photos 200-230 (per 1000 top). Middle value used"
+   },
+   "r_bottom": {
+    "v": 315,
+    "from": "measured_photo",
+    "note": "drawing 310, gif 310, cream photo 252, walnut photos 335-360"
+   }
+  },
+  "plinth": {
+   "h": {
+    "v": 14,
+    "from": "measured_photo",
+    "note": "main_01: dark recessed ring where the cone meets the floor"
+   },
+   "inset": {
+    "v": 14,
+    "from": "assumed"
+   }
+  }
+ },
+ "details": {
+  "glides": {
+   "h": {
+    "v": 5,
+    "from": "spec_drawing",
+    "note": "small feet in the drawing"
+   },
+   "count": 4,
+   "r": 14
+  }
+ },
+ "motions": [],
+ "delivery": {
+  "brand": "라움에스알",
+  "product": "아르_원형_세라믹식탁",
+  "file": "아르식탁_{size}_{option}",
+  "root_name": "ARRE_table"
+ },
+ "references": [
+  {
+   "image": "page/images/main_01.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 13,
+   "lens": 70,
+   "size": "1000",
+   "option": "walnut",
+   "crop": [
+    40,
+    380,
+    720,
+    1000
+   ],
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      360,
+      580,
+      480,
+      760
+     ],
+     "label": "받침"
+    },
+    {
+     "role": "top",
+     "box": [
+      250,
+      426,
+      420,
+      442
+     ],
+     "label": "상판"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_03.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 13,
+   "lens": 70,
+   "size": "1000",
+   "option": "cream",
+   "crop": [
+    180,
+    330,
+    820,
+    900
+   ],
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      450,
+      580,
+      560,
+      750
+     ],
+     "label": "받침"
+    },
+    {
+     "role": "top",
+     "box": [
+      380,
+      422,
+      560,
+      438
+     ],
+     "label": "상판"
+    }
+   ]
+  }
+ ],
+ "assumptions": [
+  "1000과 1100은 같은 받침(원뿔)을 쓴다고 봤어요. 도면이 하나뿐이라 확인이 필요해요.",
+  "월넛 받침의 나뭇결: 페이지 확대 사진이 너무 작아서(16cm 폭) 그대로 쓰면 흐린 줄무늬가 돼요. 그래서 색만 그 사진에서 가져오고, 무늬는 공용 나뭇결(세로결)을 썼어요.",
+  "받침이 바닥과 만나는 곳의 들어간 굽(높이 14mm)은 사진에서 본 대로 넣었고, 들어간 깊이는 가정했어요."
+ ],
+ "review": {
+  "rounds": [
+   "정면 사진과 비교: 받침이 사진보다 너무 가늘었고(도면 값만 썼음) 상판 옆면이 너무 얇게 보였음 → 받침 윗지름을 사진·영상 중간값으로 키우고 상판 아래판 옆면을 8mm 남기도록 수정, 카메라 높이 맞춤",
+   "받침 굵기·상판 옆면이 사진과 비슷해짐. 더 고치지 않고 남은 차이를 아래에 적음",
+   "(검수 뒤) 월넛 받침에 흐린 가로 줄무늬가 보였어요(원인: 견본 사진이 너무 작음) → 공용 세로 나뭇결 + 사진 평균색으로 교체. 바닥의 들어간 굽 추가. 색 비교 칩 추가.",
+   "(검수 뒤, 확인만) 받침 나뭇결이 세로로 보이고, 받침 색 칩이 사진과 같아요(#4B3123 / #4C3223). 바닥의 들어간 굽도 보여요. 더 고치지 않았어요."
+  ],
+  "remaining": [
+   "받침(원뿔) 굵기: 도면과 사진·영상이 서로 달라요. 사진과 영상의 중간값으로 만들었어요. 실제 윗지름·아랫지름을 알려 주시면 숫자 두 개만 바꿔 다시 만들 수 있어요.",
+   "월넛 받침의 나뭇결: 사진은 굵은 물결무늬(산 모양 결)가 있는데, 모델은 가는 세로 결이에요. 페이지의 결 확대 사진이 너무 작아(16cm 정도) 무늬로 쓰지 못했어요. 30cm 이상 찍힌 결 사진이 있으면 그대로 입힐 수 있어요.",
+   "상판 색: 페이지 색상 칩(매트 그레이 #E1DED7, 매트 베이지 #E6DFCC)을 넣었어요. 사진에서는 따뜻한 조명 때문에 더 노랗게 보여요(#CEC0AB).",
+   "크림 받침 색: 페이지 칩(#F0EEE2)을 넣었어요. 사진에서는 그늘 때문에 더 어둡게 보여요(#B6AC9F).",
+   "비교 카메라는 눈으로 맞춘 비슷한 각도예요."
+  ],
+  "verdict": "치수·모양은 사진과 가까움. 받침 굵기(사진끼리 다름)와 월넛 결 무늬는 대표님 확인이 필요."
+ }
+}

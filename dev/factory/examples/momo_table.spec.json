@@ -1,0 +1,375 @@
+{
+ "schema": "furniture-spec/1",
+ "source": {
+  "url": "https://sr100.co.kr/product/detail.html?product_no=2905",
+  "brand": "라움에스알",
+  "name": "모모 확장형 세라믹식탁",
+  "fetched": "2026-12-03"
+ },
+ "type": "table",
+ "template": "table_4leg",
+ "mode": "rebuild",
+ "floor_lift_mm": 0,
+ "sizes": [
+  {
+   "id": "950",
+   "label": "950",
+   "W": 950,
+   "D": 750,
+   "H": 750,
+   "from": "page_text + spec drawing detail_06",
+   "overrides": {
+    "motions.0.open_W": 1200
+   }
+  },
+  {
+   "id": "1200",
+   "label": "1200",
+   "W": 1200,
+   "D": 800,
+   "H": 750,
+   "from": "page_text + spec drawing detail_06",
+   "overrides": {
+    "motions.0.open_W": 1500
+   }
+  },
+  {
+   "id": "1400",
+   "label": "1400",
+   "W": 1400,
+   "D": 800,
+   "H": 750,
+   "from": "page_text + spec drawing detail_06",
+   "overrides": {
+    "motions.0.open_W": 1800
+   }
+  }
+ ],
+ "options": [
+  {
+   "id": "walnut",
+   "label": "월넛",
+   "materials": {
+    "frame": {
+     "material": "wood-walnut",
+     "hex": "#4B3123",
+     "contrast": 0.5,
+     "label": "고무나무 원목 · 월넛 색",
+     "hex_from": "대표 사진의 월넛 다리 평균 색 (페이지에 월넛 색상 칩 없음)",
+     "note": "page: rubberwood frame, colour walnut. Dark-stained light wood -> calm texture at contrast 0.5 (ANALYSIS_CHECKLIST 4)"
+    }
+   }
+  },
+  {
+   "id": "cream",
+   "label": "크림",
+   "materials": {
+    "frame": {
+     "material": "paint-satin",
+     "hex": "#F0EBD8",
+     "roughness": 0.45,
+     "label": "고무나무 원목 · 크림 도장",
+     "hex_from": "페이지 색상 칩: 크림 #F0EBD8 (사진에서는 햇빛·그늘에 따라 #97917D ~ #D8D0B8 로 더 어둡게 보여요)"
+    }
+   }
+  }
+ ],
+ "materials": {
+  "top": {
+   "material": "stone-ceramic",
+   "hex": "#E0DBC5",
+   "hex_from": "대표 사진의 상판 윗면 (샌드베이지 세라믹)",
+   "contrast": 0.6
+  },
+  "metal": {
+   "material": "paint-powder",
+   "hex": "#34322F",
+   "label": "확장 레일 (철물)",
+   "hex_from": "확대 사진 main_05: 상판 아래 철물은 어두운 틈으로만 보임"
+  },
+  "glide": {
+   "material": "other-pp",
+   "hex": "#8C8A86",
+   "hex_from": "정면 사진의 회색 발굽"
+  }
+ },
+ "parts": {
+  "top": {
+   "shape": "rounded",
+   "corner_r": {
+    "v": 45,
+    "from": "measured_photo",
+    "note": "top view main_03"
+   },
+   "edge": {
+    "v": "bevel",
+    "from": "measured_photo",
+    "note": "small facet on the ceramic edge in main_06"
+   },
+   "edge_size": {
+    "v": 2.5,
+    "from": "assumed"
+   },
+   "ceramic": {
+    "t": {
+     "v": 12,
+     "from": "spec_drawing",
+     "note": "12T 포세린 세라믹"
+    },
+    "sub_t": {
+     "v": 18,
+     "from": "measured_photo",
+     "note": "walnut board under the ceramic, close-up main_06"
+    },
+    "sub_inset": {
+     "v": 8,
+     "from": "measured_photo",
+     "note": "main_06"
+    },
+    "sub_edge": {
+     "v": "underround",
+     "from": "measured_photo",
+     "note": "soft lower edge in main_06"
+    },
+    "sub_edge_size": {
+     "v": 10,
+     "from": "assumed"
+    }
+   }
+  },
+  "legs": {
+   "shape": "round_taper",
+   "r_top": {
+    "v": 37,
+    "from": "measured_photo",
+    "note": "main_01: leg 28-31 px wide at the apron (2.4 mm/px) = 67-75 mm; main_03: thicker still"
+   },
+   "r_bottom": {
+    "v": 18.5,
+    "from": "measured_photo",
+    "note": "main_01: about 15 px = 36-38 mm"
+   },
+   "inset_x": {
+    "v": 105,
+    "from": "measured_photo",
+    "note": "round 2: front view main_01, 2.36 mm/px"
+   },
+   "inset_y": {
+    "v": 95,
+    "from": "measured_photo"
+   },
+   "splay_x_deg": {
+    "v": 5.5,
+    "from": "measured_photo",
+    "note": "round 2: main_01 (was 7.5 in the pilot)"
+   },
+   "splay_y_deg": {
+    "v": 5.0,
+    "from": "measured_photo",
+    "note": "side view"
+   },
+   "shoulder": {
+    "v": true,
+    "from": "measured_photo",
+    "note": "main_05 close-up: the leg top rises above the apron to the top's underside with a rounded shoulder"
+   },
+   "shoulder_r": {
+    "v": 30,
+    "from": "measured_photo",
+    "note": "main_05"
+   }
+  },
+  "apron": {
+   "h": {
+    "v": 85,
+    "from": "measured_photo"
+   },
+   "t": {
+    "v": 22,
+    "from": "assumed"
+   },
+   "setback": {
+    "v": 4,
+    "from": "measured_photo"
+   },
+   "gap": {
+    "v": 32,
+    "from": "measured_photo",
+    "note": "the leaf is stored in this gap (gif detail_03/04); minimum = leaf 30 + 2"
+   },
+   "recess_w": {
+    "v": 300,
+    "from": "measured_photo",
+    "note": "main_01 / main_03: recess in the apron's top edge under the leaf pull, about 1/3 of the 950 width"
+   },
+   "recess_h": {
+    "v": 14,
+    "from": "measured_photo",
+    "note": "main_05"
+   }
+  }
+ },
+ "details": {
+  "glides": {
+   "h": {
+    "v": 6,
+    "from": "measured_photo"
+   }
+  },
+  "hardware": {
+   "inset": {
+    "v": 120,
+    "from": "assumed",
+    "note": "runners set deep under the top so that they read as a dark gap, as in main_05"
+   }
+  }
+ },
+ "motions": [
+  {
+   "kind": "extension_leaf",
+   "clip": "Extend",
+   "reverse_clip": "Close",
+   "open_W": 1200,
+   "over_travel": 45,
+   "frames": 84,
+   "evidence": "gifs detail_03, detail_04, detail_09, detail_13: halves slide apart, leaf rises, halves close on it"
+  }
+ ],
+ "delivery": {
+  "brand": "라움에스알",
+  "product": "모모_확장형_세라믹식탁",
+  "file": "모모식탁_{size}_{option}",
+  "root_name": "MOMO_table",
+  "static_open": true,
+  "open_suffix": "_펼침"
+ },
+ "references": [
+  {
+   "image": "page/images/main_01.jpg",
+   "label": "정면",
+   "yaw": 0,
+   "elev": 9,
+   "lens": 70,
+   "size": "950",
+   "option": "walnut",
+   "crop": [
+    250,
+    380,
+    750,
+    800
+   ],
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      305,
+      660,
+      325,
+      730
+     ],
+     "label": "다리"
+    },
+    {
+     "role": "top",
+     "box": [
+      380,
+      442,
+      600,
+      456
+     ],
+     "label": "상판"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_05.jpg",
+   "label": "모서리 확대",
+   "yaw": -24,
+   "elev": -3,
+   "lens": 42,
+   "size": "950",
+   "option": "walnut",
+   "fit": 0.36,
+   "target_mm": [
+    -210,
+    -330,
+    655
+   ]
+  },
+  {
+   "image": "page/images/main_02.jpg",
+   "label": "비스듬히",
+   "yaw": 36,
+   "elev": 14,
+   "lens": 45,
+   "size": "1200",
+   "option": "cream",
+   "crop": [
+    180,
+    420,
+    880,
+    900
+   ],
+   "chips": [
+    {
+     "role": "frame",
+     "box": [
+      548,
+      640,
+      565,
+      820
+     ],
+     "label": "다리"
+    },
+    {
+     "role": "top",
+     "box": [
+      330,
+      526,
+      600,
+      542
+     ],
+     "label": "상판"
+    }
+   ]
+  },
+  {
+   "image": "page/images/main_03.jpg",
+   "label": "펼친 모습",
+   "yaw": 12,
+   "elev": 16,
+   "lens": 60,
+   "size": "950",
+   "option": "cream",
+   "pose": "open",
+   "crop": [
+    220,
+    400,
+    960,
+    900
+   ]
+  }
+ ],
+ "assumptions": [
+  "월넛 프레임 색은 사진에서 뽑았어요(페이지에 월넛 색상 칩이 없어요). 크림 프레임은 페이지 색상 칩 #F0EBD8 그대로 넣었어요. 사진은 햇빛 때문에 더 어둡고 누렇게 보여요.",
+  "프레임은 페이지 표기대로 '고무나무 원목'이에요. 월넛은 색 이름이고, 무늬는 월넛 결 재질을 약하게 썼어요.",
+  "상판 아래 철물(레일)은 영상에서 보이는 만큼만 단순하게 만들고, 사진처럼 어두운 틈으로 보이도록 안쪽에 어둡게 넣었어요.",
+  "다리 굵기(윗부분 약 74mm)는 사진에서 쟀어요. ±5mm 정도 오차가 있을 수 있어요."
+ ],
+ "review": {
+  "rounds": [
+   "(이전 3번의 비교: 다리 위치·벌어짐, 상판 아래판, 색을 고쳤어요.)",
+   "(검수 뒤) 다리가 가늘고 가로대와 만나는 어깨가 없었고, 회색 철물이 눈에 띄었고, 크림 색을 페이지 칩과 다르게 넣었던 것을 고쳤어요 → 다리 윗부분 74mm + 상판 밑까지 올라가는 둥근 어깨, 가로대 가운데 홈, 철물을 어둡게 안쪽으로, 월넛 무늬를 차분하게, 크림은 페이지 칩 색으로, 비교 카메라 2개 다시 맞춤.",
+   "(검수 뒤) 색 칩을 사진의 엉뚱한 곳(바닥)에서 뽑고 있던 것을 다리·상판 위로 옮겼고, 비교표 글자가 겹치던 것을 고쳤어요. 모양은 그대로예요."
+  ],
+  "remaining": [
+   "크림 색: 모델에는 페이지 색상 칩(#F0EBD8)을 넣었어요. 그런데 상세 사진 속 크림 다리는 그보다 어두운 베이지(#97917D ~ #A49E89, 햇빛·그늘 포함)로 보여요. 실물이 어느 쪽에 가까운지 확인해 주시면 색 한 줄만 바꿔 다시 만들 수 있어요.",
+   "상판 색: 사진에서 뽑은 색은 #D3CEC3 ~ #E4D9C9, 모델은 #E0DBC5예요. 사진마다 조명이 달라 이 범위 안에서 골랐어요.",
+   "다리와 가로대가 만나는 어깨: 사진은 다리 윗부분이 가로대 쪽으로 부드럽게 깎여 이어지는데, 모델은 둥근 어깨가 있는 단순한 모양이에요.",
+   "상판 아래 손잡이 판: 사진은 납작한 판에 홈이 파인 모양인데 모델은 단순한 막대예요.",
+   "월넛 다리의 나뭇결: 실제 제품의 결 사진이 없어서 라이브러리 월넛 무늬를 차분하게 낮춰 썼어요. 결 모양이 실물과 같지는 않아요.",
+   "비교 카메라는 눈으로 맞춘 비슷한 각도예요. 완전히 같은 각도는 아니에요."
+  ],
+  "verdict": "모양·치수·펼침 동작은 사진과 가깝게 맞음. 크림 색은 페이지 칩과 사진이 서로 달라 대표님 확인 필요."
+ }
+}
