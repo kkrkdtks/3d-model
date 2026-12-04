@@ -1,0 +1,109 @@
+{
+ "glb": "/tmp/claude-0/sp/src4/src.glb",
+ "library": "zenweave-lightgrey.zip",
+ "liftMm": 30,
+ "sizeTargetMb": 0,
+ "photos": true,
+ "angles": [
+  "front",
+  "quarter"
+ ],
+ "bg": "white",
+ "groups": [
+  {
+   "name": "몸체",
+   "select": {
+    "above": 0.05
+   },
+   "choices": [
+    {
+     "material": "jakomo-lecce",
+     "hex": "#9E9487",
+     "name": "소프트베이지"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#A4A29F",
+     "name": "샤인그레이"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#7A8065",
+     "name": "카키그린"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#A27150",
+     "name": "샌디브라운"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#82471D",
+     "name": "번트오렌지"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#544B4C",
+     "name": "리치브라운"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#717D8D",
+     "name": "프렌치스카이"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#4A5D6C",
+     "name": "데일리블루"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#353742",
+     "name": "로얄네이비"
+    },
+    {
+     "material": "jakomo-lecce",
+     "hex": "#505558",
+     "name": "카본그레이"
+    },
+    {
+     "material": "photo-mx5tge6ztdbw"
+    },
+    {
+     "material": "photo-mx5th9zon3no"
+    },
+    {
+     "material": "photo-mx5ti16qyub1"
+    },
+    {
+     "material": "photo-mx5tijzm90ll"
+    },
+    {
+     "material": "photo-mx5tjn4on41i"
+    },
+    {
+     "material": "photo-mx5tk12j52hg"
+    },
+    {
+     "material": "photo-mx5tkgi5z7t8"
+    },
+    {
+     "material": "photo-mx5tl4fq6f10"
+    },
+    {
+     "material": "photo-mx5tmdkeu9fs"
+    },
+    {
+     "material": "photo-mx5tmn8j4jan"
+    },
+    {
+     "material": "photo-mx5tn702f5ka"
+    },
+    {
+     "material": "photo-mx65y7vgsxeb"
+    }
+   ]
+  }
+ ],
+ "out": "/tmp/claude-0/sp/out4"
+}

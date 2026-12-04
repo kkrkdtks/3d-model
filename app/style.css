@@ -305,3 +305,12 @@ details.more[open] summary { margin-bottom: 8px; }
   .photo-grid { grid-template-columns: 1fr; }
   .file-meta { display: none; }
 }
+/* turned model: stand it squarely before typing W / D */
+.turn-box { border-radius: 8px; padding: 10px 12px; margin: 8px 0 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.turn-box p { margin: 0; font-size: 13px; line-height: 1.5; }
+.turn-box.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.turn-box.ok { background: var(--accent-soft); }
+.turn-manual { margin: 0 0 10px; font-size: 13px; }
+.turn-manual summary { cursor: pointer; color: var(--muted, inherit); }
+.turn-manual .size-row { align-items: flex-end; gap: 8px; }
+.turn-manual .size-in { max-width: 110px; }

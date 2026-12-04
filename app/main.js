@@ -9,7 +9,7 @@ import * as store from './store.js';
 import { colorLabel, isGlossy, tileUV, uvFor } from '../core/skin.js';
 import {
   bboxWith, extentOf, holdWith, outputPieces, outputTransform, parseSizes, sizeLabel, sizeWith, stretchFor, stretchGeometry,
-  swapAxes, yWith,
+  swapAxes, yawWorthFixing, yWith,
 } from '../core/size.js';
 
 /* global __VERSION__ */
@@ -36,14 +36,17 @@ let userMaterials = [];
 const allMaterials = () => [...builtin, ...userMaterials];
 // the model's own texture in a new colour: no texture of its own, the export recolours the original
 const ORIGINAL = Object.freeze({ id: 'original', name: '원래 질감', recolor: true, builtin: true, category: null });
-const materialById = (id) => (id === ORIGINAL.id ? ORIGINAL : allMaterials().find((m) => m.id === id));
+// materials of earlier versions that were merged into another (v1.10: the four MUUMU cards became the two real
+// hides), so work remembered with the old id still opens
+const ALIAS = { 'muumu-grain': 'muumu-chaos', 'muumu-chaos-light': 'muumu-chaos', 'muumu-pullup': 'muumu-vintagecore' };
+const materialById = (id) => (id === ORIGINAL.id ? ORIGINAL : allMaterials().find((m) => m.id === (ALIAS[id] || id)));
 const getBlob = async (path) => {
   const b = files.get(path);
   if (!b) throw new Error(`텍스처 파일이 없어요: ${path}`);
   return b;
 };
 
-const CATEGORIES = ['가죽', '패브릭', '클리오네', '대리석', '나무', '도장', '메탈', '기타'];
+const CATEGORIES = ['가죽', '패브릭', '클리오네', '자코모', '뮤무', '대리석', '나무', '도장', '메탈', '기타'];
 const PHOTO_TABS = { 가죽: 'leather', 패브릭: 'fabric', 대리석: 'marble', 나무: 'wood', 기타: 'other' };
 const NEUTRAL = '#A89F94';
 const SWATCH_TINT = { leather: '#8E5B3A', fabric: '#A39A8C', paint: '#B7B1A8', metal: '#9EA0A3', stone: '#DAD5CD', 'stone-dark': '#1C1C1E', wood: '#B08A60', glass: '#D9E3E1', rattan: '#C8A26E' };
@@ -51,6 +54,12 @@ const GROUP_COLORS = ['#e07a2f', '#3b7dd8', '#2e9e6e', '#c9487a', '#8c6bd6', '#c
 const SEL_COLOR = '#ff8a3d';
 // the piece below a height cut, shown while choosing the height
 const CUT_COLOR = '#2f7ee0';
+// file size targets offered on the export panel (MB, 0 = best quality, no limit); any other number can be typed
+// -1: no compression, 0: best quality; the MB choices under them follow the model (sizeChoices)
+const SIZE_TARGETS = [-1, 0];
+const MB_STEPS = [50, 40, 30, 20, 15, 10, 8, 5, 4, 3, 2, 1];
+const validTarget = (v) => typeof v === 'number' && Number.isFinite(v) && v >= -1 && v <= 500;
+// geometry detail of the on-screen previews (the saved files follow the size target instead)
 const QUALITY = {
   high: { label: '고품질', simplify: 0.4, keepSimplify: 0.5, note: '아주 가까이 봐도 원본과 같아요. 파일이 조금 커요.' },
   standard: { label: '표준', simplify: 0.25, keepSimplify: 0.35, note: '보통 거리에서는 원본과 구별이 안 돼요. 추천해요.' },
@@ -70,7 +79,7 @@ const THUMB_PX = 480;
 // what to point out about a written file (marketplace rules; 공간무드 itself sets no limit)
 const QC_LIMITS = { triangles: 200000, bytes: 15 * 1048576, texture: 4096 };
 // settings kept on this PC for every model (a model's own saved work may override the first three)
-const PREF_KEYS = ['quality', 'keptTex', 'compat', 'photos', 'photo', 'catalog', 'naming', 'liftMm'];
+const PREF_KEYS = ['sizeTarget', 'compat', 'photos', 'photo', 'catalog', 'naming', 'liftMm'];
 const LIFT_DEFAULT = 10, LIFT_MAX = 100; // mm above the floor in saved files
 
 // ---------- state ----------
@@ -86,7 +95,9 @@ const S = {
   // the body's underside; height cuts made by hand
   segColor: true, segColorUsed: true, hasColor: false, segBase: true, segBaseUsed: true, cuts: [], cut: null,
   selection: new Set(), groups: [], active: null, view: 'material', hover: -1, compare: false,
-  tab: '가죽', quality: 'standard', keptTex: 4096, compat: false, prefix: '', photos: true,
+  tab: '가죽', quality: 'standard', compat: false,
+  // file size target per saved file, MB (0: best quality, no limit); see SIZE_TARGETS
+  sizeTarget: 0, prefix: '', photos: true,
   // product photos: directions, background (transparent PNG or white JPG), size, a small list thumbnail too
   photo: { angles: ['current'], bg: 'transparent', size: '1600x1200', thumb: false }, catalog: true,
   // file names: 'ko' as the groups and materials are called, 'en' letters and digits only (web services, marketplaces)
@@ -243,8 +254,7 @@ function normalizePhoto(p) {
 
 function applyPrefs(p) {
   if (!p || typeof p !== 'object') return;
-  if (QUALITY[p.quality]) S.quality = p.quality;
-  if (p.keptTex === 2048 || p.keptTex === 4096) S.keptTex = p.keptTex;
+  if (validTarget(p.sizeTarget)) S.sizeTarget = p.sizeTarget;
   if (typeof p.compat === 'boolean') S.compat = p.compat;
   if (typeof p.photos === 'boolean') S.photos = p.photos;
   if (p.photo) S.photo = normalizePhoto(p.photo);
@@ -378,10 +388,19 @@ function renderLegend() {
 
 // ---------- opening a file ----------
 
-async function openFile(file) {
+/**
+ * turned: set when this file is a straightened copy (see straightenModel): { deg (total turn),
+ * orig: the file as the user opened it }. A model opened as it came is checked against the turn
+ * remembered for it, and opened straightened again when there is one.
+ */
+async function openFile(file, turned = null) {
   if (!file) return;
   if (blocked.reason) { toast(BLOCKED_TEXT[blocked.reason].title, 6000); return; }
   if (!/\.glb$/i.test(file.name)) { toast('GLB 파일(.glb)만 열 수 있어요.'); return; }
+  if (!turned && !S.straightening) {
+    const deg = await store.getKV(yawKey(file), null).catch(() => null);
+    if (deg) { await straightenModel(file, deg, { quiet: true }); return; }
+  }
   const tOpen = performance.now();
   busy('파일 읽는 중', 0.02);
   let prev = null;
@@ -412,7 +431,8 @@ async function openFile(file) {
     for (const g of S.groups) viewer.setSkin(g.key, null);
     clearFollowers();
     Object.assign(S, {
-      file: { name: file.name, size: file.size, base: file.name.replace(/\.glb$/i, '') },
+      file: { name: file.name, size: file.size, shown: turned?.orig?.size ?? file.size, base: file.name.replace(/\.glb$/i, '') },
+      srcFile: file, turned,
       info: res.info, parts: seg.parts, faceLabels: seg.faceLabels, welded: res.welded, sensitivity, segSensitivity: sensitivity,
       segColor, segColorUsed: segColor, hasColor: res.hasColor, segBase, segBaseUsed: segBase, cuts: res.cuts, cut: null,
       dims: { x: res.info.bbox.max[0] - res.info.bbox.min[0], y: res.info.bbox.max[1] - res.info.bbox.min[1], z: res.info.bbox.max[2] - res.info.bbox.min[2] },
@@ -427,6 +447,8 @@ async function openFile(file) {
     S.axesSwapped = !!saved?.swapped;
     S.axes = S.axesSwapped ? swapAxes(res.axes) : res.axes;
     S.sizeNote = restoreSizeLock(saved);
+    // a GLB this program saved is already at its real size: show that size, not a guess from H 800
+    if (!saved && res.info.savedBy) S.sizeNote = savedSize(res.info.bbox);
     previewCache.clear();
     const tParts = performance.now();
     viewer.setParts(res.welded.pos, res.welded.index, seg.faceLabels, seg.parts.length);
@@ -437,7 +459,7 @@ async function openFile(file) {
     console.info('열기 단계(ms)', JSON.stringify({ read: Math.round(tRead - tOpen), worker: Math.round(tWork - tRead), view: Math.round(tParts - tWork), parts: Math.round(performance.now() - tParts) }));
     $('#drop').hidden = true;
     $('#stageTools').hidden = false;
-    $('#fileMeta').innerHTML = `<b>${esc(file.name)}</b> · ${fmtMB(file.size)}`;
+    $('#fileMeta').innerHTML = `<b>${esc(file.name)}</b> · ${fmtMB(S.file.shown)}`;
     S.workKey = key;
     refreshAll();
     renderInfo();
@@ -456,6 +478,42 @@ async function openFile(file) {
     idle();
   }
 }
+
+const yawKey = (f) => `yaw:${f.name}|${f.size}`;
+
+/**
+ * Turn the model by deg about the vertical axis (baked into a copy of the file) and open that copy.
+ * file: the file as the user opened it. The turn is remembered for it, so opening the same file
+ * again stands it up the same way. deg 0 opens it as it came (and forgets the turn).
+ */
+async function straightenModel(file, deg, { quiet = false } = {}) {
+  if (!file) return;
+  deg = Math.round(deg * 100) / 100;
+  if (!deg) {
+    await store.setKV(yawKey(file), null).catch(() => {});
+    S.straightening = true;
+    try { await openFile(file); } finally { S.straightening = false; }
+    if (!quiet) toast('원래 방향으로 다시 열었어요.');
+    return;
+  }
+  busy('바로 세우는 중', 0.02);
+  let out;
+  try {
+    const bytes = await file.arrayBuffer();
+    out = await call('straighten', { bytes, deg }, { transfer: [bytes], onProgress: (p) => busy(p.text, p.frac * 0.3) });
+  } catch (e) {
+    console.error(e);
+    idle();
+    toast(`바로 세우지 못했어요: ${e.message}`, 7000);
+    return;
+  }
+  await store.setKV(yawKey(file), deg).catch(() => {});
+  const copy = new File([out.bytes], file.name, { type: 'model/gltf-binary' });
+  await openFile(copy, { deg, orig: file });
+  if (S.turned?.orig === file) toast(`${quiet ? '지난번처럼 ' : ''}모델을 ${fmtDeg(deg)} 돌려서 바로 세웠어요. 이제 W·D가 가구 자체의 가로·깊이로 재져요.`, 6000);
+}
+
+const fmtDeg = (d) => `${Math.abs(d).toFixed(1).replace(/\.0$/, '')}°`;
 
 async function resegment() {
   busy('부분 다시 나누는 중', 0.3);
@@ -682,7 +740,7 @@ function workSnapshot() {
       activeSize: g.sizes.findIndex((z) => z.id === g.activeSize),
     })),
     active: S.groups.findIndex((g) => g.key === S.active),
-    quality: S.quality, keptTex: S.keptTex, compat: S.compat, prefix: S.prefix,
+    sizeTarget: S.sizeTarget, compat: S.compat, prefix: S.prefix,
   };
 }
 
@@ -727,8 +785,7 @@ function restoreWork(work) {
   }
   if (!S.groups.length) return null;
   S.active = S.groups[work.active]?.key || S.groups[0].key;
-  if (QUALITY[work.quality]) S.quality = work.quality;
-  if (work.keptTex === 2048 || work.keptTex === 4096) S.keptTex = work.keptTex;
+  if (validTarget(work.sizeTarget)) S.sizeTarget = work.sizeTarget;
   S.compat = !!work.compat;
   if (work.prefix) S.prefix = work.prefix;
   const pick = activeGroup()?.pick;
@@ -808,6 +865,21 @@ function restoreSizeLock(saved) {
   const off = ['w', 'd'].filter((k) => before[k] && Math.abs(before[k] / S.size[k] - 1) > 0.015);
   if (!off.length) return '';
   return `예전에 넣은 치수(${off.map((k) => `${k.toUpperCase()} ${fmtInt(before[k])}`).join(', ')})가 이 모델의 원래 비율과 달라 모양이 늘어나 있었어요. 이제 원래 비율 그대로 열었어요 (W ${fmtInt(S.size.w)} × D ${fmtInt(S.size.d)} × H ${fmtInt(S.size.h)}). 상판만 다른 크기가 필요하면 3번의 ‘크기 바꾸기’를 쓰세요.`;
+}
+/**
+ * The real size of a file this program saved (its units are metres): W / D / H in mm, the proportions
+ * kept, driven by the one closest to a whole millimetre (the one typed when it was saved), so the model
+ * stays at exactly the size it was saved at. Returns the note shown under the boxes.
+ */
+function savedSize(bbox) {
+  const ext = extentOf(bbox), mm = { w: ext[S.axes.w] * 1000, d: ext[S.axes.d] * 1000, h: ext[1] * 1000 };
+  const off = (k) => Math.abs(mm[k] - Math.round(mm[k])) / mm[k];
+  const anchor = ['w', 'd', 'h'].reduce((a, k) => (off(k) < off(a) ? k : a), 'w');
+  S.sizeLock = true;
+  S.sizeAnchor = anchor;
+  S.size = { w: null, d: null, h: null, [anchor]: Math.round(mm[anchor]) };
+  syncLockedSize();
+  return `이 프로그램으로 저장한 파일이라 저장할 때의 실제 크기(W ${fmtInt(S.size.w)} × D ${fmtInt(S.size.d)} × H ${fmtInt(S.size.h)})로 열었어요.`;
 }
 /** Model units -> metres on the floor, from W / D / H. Everything on screen and in the files uses it. */
 const currentXf = () => outputTransform(S.info.bbox, S.axes, S.sizeLock && S.size[S.sizeAnchor]
@@ -1056,10 +1128,11 @@ function renderInfo() {
   const tex = S.info.textures.map((t) => (t.width ? `${Math.max(1, Math.round(t.width / 1024))}K` : '?')).join(' · ') || '없음';
   el.innerHTML = `${head(1, '가구 정보')}
     <dl class="kv">
-      <dt>파일</dt><dd>${esc(S.file.name)} · ${fmtMB(S.file.size)}</dd>
+      <dt>파일</dt><dd>${esc(S.file.name)} · ${fmtMB(S.file.shown ?? S.file.size)}</dd>
       <dt>모양</dt><dd>삼각형 ${fmtInt(S.info.triangles)}개 · 부분 ${S.parts.length}개</dd>
       <dt>텍스처</dt><dd>${esc(tex)}</dd>
     </dl>
+    ${turnBlock()}
     <div class="field">
       <span class="label">실제 크기 <span class="note">mm</span></span>
       <div class="size-row">
@@ -1075,6 +1148,32 @@ function renderInfo() {
       <button class="link" type="button" data-action="swap-axes">W와 D 방향이 반대인가요? 서로 바꾸기</button>
     </div>`;
   updateSizeHints();
+}
+
+/**
+ * Turned models: photo-to-3D files often come back turned about the vertical axis, so the box the
+ * sizes are measured on is wider than the furniture. Offer to stand it squarely (and a manual turn).
+ */
+function turnBlock() {
+  const y = S.info?.yaw, turned = S.turned;
+  const lost = S.groups.length ? ' 고른 부분과 그룹은 다시 골라야 해요.' : '';
+  let top = '';
+  if (yawWorthFixing(y)) {
+    const pct = (k) => Math.round((y.before[k] / y.after[k] - 1) * 100);
+    top = `<div class="turn-box warn">
+      <p><b>모델이 약 ${fmtDeg(y.deg)} 비스듬히 돌아가 있어요.</b> 그래서 W·D가 가구 자체보다 크게 재져요(가로·깊이 각각 약 ${pct(0)}%·${pct(1)}% 더 커요). 바로 세운 뒤에 실제 크기를 넣으세요.${lost}</p>
+      <button class="btn small" type="button" data-action="turn-fix">바로 세우기</button></div>`;
+  } else if (turned) {
+    top = `<div class="turn-box ok"><p>모델을 ${fmtDeg(turned.deg)} 돌려서 바로 세웠어요. 저장하는 GLB도 바로 선 모양이에요.</p>
+      <button class="link" type="button" data-action="turn-undo">원래 방향으로 되돌리기</button></div>`;
+  }
+  return `${top}
+    <details class="turn-manual">
+      <summary>방향 직접 돌리기</summary>
+      <p class="hint">위에서 내려다봤을 때 + 는 시계 반대 방향, − 는 시계 방향으로 돌려요. 3D 화면에서 위에서 보며 확인하세요.${lost}</p>
+      <div class="size-row"><label class="size-in"><span>각도 °</span><input class="input num" id="turnDeg" inputmode="decimal" autocomplete="off" placeholder="예: -2.5"></label>
+      <button class="btn small ghost" type="button" data-action="turn-manual">돌리기</button></div>
+    </details>`;
 }
 
 /** Empty W / D / H boxes show what they will be with the current proportions. */
@@ -1163,7 +1262,7 @@ function cardMeta(m) {
   const gloss = r < 0.12 ? '거울 광택' : r < 0.28 ? '광택' : r < 0.55 ? '반광' : '매트';
   if (m.metallic) return `금속 · ${gloss}`;
   // the Clione collection mixes fabrics and leathers: its palette tells which
-  const word = { 대리석: '무늬', 나무: '결', 패브릭: '짜임', 가죽: '결' }[m.category] || { 'clione-fabric': '짜임', 'clione-leather': '결' }[m.palette];
+  const word = { 대리석: '무늬', 나무: '결', 패브릭: '짜임', 가죽: '결' }[m.category] || { 'clione-fabric': '짜임', 'clione-leather': '결', 'jakomo-ople': '결', 'jakomo-lecce': '결', 'clione-hermosa': '결', 'clione-fjord': '결', 'muumu-vintagecore': '결', 'muumu-chaos': '결' }[m.palette];
   if (m.maps && word && m.tileCm) return `${word} ${m.tileCm}cm`;
   if (m.maps && m.category === '기타' && m.tileCm) return `무늬 ${m.tileCm}cm`;
   return gloss;
@@ -1318,8 +1417,9 @@ function renderExport() {
   }
   el.classList.remove('dim');
   const { active, count } = variantPlan();
-  const q = QUALITY[S.quality];
   const needH = !S.size.h;
+  const sizes = sizeChoices();
+  const custom = S.sizeCustom || (S.sizeTarget > 0 && !sizes.choices.includes(S.sizeTarget));
   const off = S.exporting || needH ? 'disabled' : '';
   const r = realSize();
   const per = (g) => [g.choices.length ? `재질 ${g.choices.length}` : '', g.sizes.length ? `크기 ${g.sizes.length}` : ''].filter(Boolean).join('·');
@@ -1329,14 +1429,11 @@ function renderExport() {
     ${needH ? `<p class="warn-text">1번에 실제 크기(${S.sizeLock ? 'W·D·H 중 하나' : '높이 H'})를 넣어야 저장할 수 있어요.</p>`
       : `<p class="note">저장 크기 W ${fmtInt(r.w)} × D ${fmtInt(r.d)} × H ${fmtInt(r.h)}mm${S.groups.some((x) => x.sizes.length) ? ' (크기를 바꾼 부분은 변형마다 그 크기로)' : ''} · 미터 단위, 바닥 가운데 기준${S.liftMm ? ` · 바닥에서 ${fmtInt(S.liftMm)}mm 띄움` : ''}</p>`}
     ${count > 40 ? `<p class="warn-text">파일이 ${count}개예요. 시간이 꽤 걸릴 수 있어요.</p>` : ''}
-    <div class="field"><span class="label">압축</span>
-      <div class="seg flat" role="group">${Object.entries(QUALITY).map(([k, v]) => `<button type="button" data-action="quality" data-q="${k}" class="${k === S.quality ? 'on' : ''}">${v.label}</button>`).join('')}</div>
-      <p class="note">${q.note}</p></div>
-    <div class="field"><span class="label">그대로 두는 부분의 텍스처</span>
-      <div class="seg flat" role="group">
-        <button type="button" data-action="kept-tex" data-size="4096" class="${S.keptTex === 4096 ? 'on' : ''}">4K (선명)</button>
-        <button type="button" data-action="kept-tex" data-size="2048" class="${S.keptTex === 2048 ? 'on' : ''}">2K (가벼움)</button>
-      </div></div>
+    <div class="field"><span class="label">파일 크기 (파일 하나의 최대 용량)</span>
+      <div class="seg flat" role="group">${[...SIZE_TARGETS, ...sizes.choices].map((mb) => `<button type="button" data-action="size-target" data-mb="${mb}" class="${mb === S.sizeTarget && !S.sizeCustom ? 'on' : ''}">${mb > 0 ? `${mb}MB` : mb < 0 ? '압축 안 함' : '최고 화질'}</button>`).join('')}
+        <button type="button" data-action="size-target" data-mb="custom" class="${custom ? 'on' : ''}">직접</button></div>
+      ${custom ? `<div class="input-row"><input class="input num short" id="sizeTargetMb" inputmode="decimal" value="${S.sizeTarget > 0 ? S.sizeTarget : ''}"><span class="unit">MB 이하</span></div>` : ''}
+      <p class="note">${sizeTargetNote(sizes.best)}</p></div>
     <label class="check"><input type="checkbox" id="photos" ${S.photos ? 'checked' : ''}>
       <span>제품 사진도 같이 저장<small>변형마다 ${photoSummary()}. 폴더나 ZIP에는 변형 목록(엑셀용 CSV, 웹 등록용 JSON)${S.catalog ? '과 카탈로그 HTML' : ''}도 같이 들어가요.</small></span></label>
     <div class="field"><label for="liftMm">바닥에서 띄우기</label>
@@ -1378,11 +1475,66 @@ function renderExport() {
   saveWorkSoon();
 }
 
+/**
+ * Rough size (bytes) of one saved file of the current plan at the best step and at the lightest one
+ * (same steps as the worker's LEVELS): triangles, the original's textures that stay, recoloured
+ * colour maps, new materials. Good to about ±30%: enough to offer sizes that make sense for this model.
+ */
+function sizeEstimate() {
+  const total = S.faceLabels?.length || 0;
+  const { active } = variantPlan();
+  const mats = active.map((g) => g.choices.map((c) => materialById(c.materialId)));
+  const recolor = mats.some((m) => m.some((d) => d?.recolor));
+  const reskins = active.filter((g, i) => mats[i].some((d) => d && !d.recolor)).length;
+  const allNew = active.length && mats.every((m) => m.length && m.every((d) => d && !d.recolor));
+  const covered = new Set(active.flatMap((g) => g.parts));
+  let rest = 0;
+  for (const l of S.faceLabels || []) if (!covered.has(l)) rest++;
+  const small = total && rest / total < 0.15;
+  const texs = [...(S.info?.textures || [])].sort((a, b) => b.width * b.height - a.width * a.height);
+  const bpp = (q) => 0.25 * Math.max(0.05, (q - 0.8) / 0.12) ** 1.3;
+  const at = (tris, color, normal, cq, nq) => {
+    let b = Math.min(total, tris) * 7.5 + reskins * 0.55 * 1048576;
+    texs.forEach((t, i) => {
+      const isColor = i === 0, cap = small && (allNew || (isColor && !active.some((g, k) => mats[k].some((d) => !d)))) ? 2048 : isColor ? color : normal;
+      const side = Math.min(Math.max(t.width, t.height), cap);
+      b += side ** 2 * (isColor ? bpp(cq) : 0.06 * bpp(nq) / 0.25);
+    });
+    if (recolor && texs[0]) b += Math.min(Math.max(texs[0].width, texs[0].height), color) ** 2 * bpp(cq);
+    return b;
+  };
+  return { best: at(1200000, 8192, 4096, 0.92, 0.95), least: at(50000, 1024, 1024, 0.8, 0.8) };
+}
+
+/** MB choices that are really smaller than the best quality of this model: about 60%, 30%, 15% of it. */
+function sizeChoices() {
+  const { best, least } = sizeEstimate();
+  const out = [];
+  let lim = (best / 1048576) * 0.6;
+  for (let k = 0; k < 3; k++) {
+    const mb = MB_STEPS.find((m) => m <= lim && m * 1048576 >= least * 1.1);
+    if (!mb || out.includes(mb)) break;
+    out.push(mb);
+    lim = mb * 0.55;
+  }
+  return { best, choices: out };
+}
+
+/** What the chosen size target means, in words under the buttons. */
+function sizeTargetNote(best) {
+  const orig = S.file ? ` (원본 ${fmtMB(S.file.shown ?? S.file.size)})` : '';
+  const about = `지금 고른 재질로 최고 화질이면 파일 하나가 약 ${fmtMB(best)}예요`;
+  if (S.sizeTarget < 0) return `삼각형을 하나도 줄이지 않고, 모양 압축(meshopt)도 하지 않고, 남는 원본 텍스처도 그대로 둬요${orig}. 색만 바꾼 텍스처는 원본 크기 JPG로 저장해요. 단, 모든 부분에 새 재질(가죽·메탈 등)을 입히면 원본의 큰 텍스처(보통 8K, 수십 MB)는 더 이상 쓰이지 않아 파일에서 빠지고, 새 재질의 반복 텍스처만 들어가요. 그래서 압축하지 않아도 원본보다 훨씬 작아질 수 있어요.`;
+  if (S.sizeTarget > 0 && S.sizeTarget * 1048576 >= best) return `${about}. ${S.sizeTarget}MB면 최고 화질로 저장될 거예요.`;
+  if (!S.sizeTarget) return `${about}${orig}. 더 작게 하려면 옆의 MB를 고르세요. 원본의 삼각형과 텍스처(최대 8K)를 거의 그대로 살려요.`;
+  return `파일마다 ${S.sizeTarget}MB 안에서 가장 좋은 화질로 저장해요${orig}. 숫자가 작을수록 가까이 볼 때 가죽 결·주름이 흐려지고, 클수록 원본에 가까워요.`;
+}
+
 /** One line of the export results: the file, its size and what the check of it found. */
 function fileRow(r) {
   const q = qcReport(r.qc);
   const mark = { ok: '✓', info: '✓', warn: '⚠', error: '✗', none: '✓' }[q.status];
-  return `<div class="file-row ${q.status}"><span class="ok">${mark}</span><span class="fname" title="${esc(r.name)}">${esc(r.name)}</span><span class="fsize">${fmtMB(r.size)}</span>
+  return `<div class="file-row ${q.status}"><span class="ok">${mark}</span><span class="fname" title="${esc(r.name)}">${esc(r.name)}</span><span class="fsize">${fmtMB(r.size)}${r.level ? ` · ${r.level.raw ? '압축 안 함' : r.level.step === r.level.of ? '최고 화질' : `화질 ${r.level.step}/${r.level.of}`}${r.level.fits ? '' : ' (목표보다 큼)'}` : ''}</span>
     ${q.line ? `<span class="fqc" title="${esc(q.title)}">${esc(q.line)}${q.notes.length ? ` · ⓘ ${esc(q.notes.join(' · '))}` : ''}</span>` : ''}</div>`;
 }
 
@@ -1549,7 +1701,6 @@ async function runExport(kind) {
   const compressOnly = kind === 'compress';
   const { active, count } = variantPlan();
   if (!compressOnly && !count) return;
-  const q = QUALITY[S.quality];
   const base = S.prefix || S.file.base;
   // every combination: one option (a material or the original look, × a size) per group
   const plan = compressOnly ? [[]] : cartesian(active.map((g) => optionsOf(g).map((o) => ({ g, ...o }))));
@@ -1616,12 +1767,12 @@ async function runExport(kind) {
     const savedSizes = await store.getKV(savedSizesKey(S.file), []).catch(() => []);
     const res = await call('export', {
       names, xf: currentXf(), axes: S.axes, app: `가구 스킨 스튜디오 ${VERSION}`, avoidSizes: savedSizes,
-      quality: { simplify: q.simplify, keepSimplify: q.keepSimplify }, keptTextureSize: S.keptTex,
+      targetBytes: Math.max(0, Math.round(S.sizeTarget * 1048576)), raw: S.sizeTarget < 0,
       meshopt: !S.compat, compat: S.compat, liftMm: S.liftMm, groups, variants: pieceVariants, textures,
     }, {
       onProgress: (p) => busy(p.text, p.frac),
       onFile: (f) => {
-        S.results.push({ name: f.name, size: f.bytes.byteLength, qc: f.qc || null });
+        S.results.push({ name: f.name, size: f.bytes.byteLength, qc: f.qc || null, level: f.level || null });
         made[names.indexOf(f.name)] = { size: f.bytes.byteLength, sizeMm: f.sizeMm, qc: f.qc || null };
         renderExport();
         put(f.name, new Uint8Array(f.bytes));
@@ -1649,7 +1800,10 @@ async function runExport(kind) {
     const checked = S.results.filter((r) => r.qc && !r.qc.failed);
     const bad = checked.filter((r) => qcReport(r.qc).errors > 0).length;
     const verdict = !checked.length ? '' : bad ? ` · ⚠ 검사 오류 ${bad}개 파일` : ` · Khronos 검사 ${checked.length}개 모두 통과`;
-    S.resultNote = `${S.results.length}개 · 모두 ${fmtMB(total)} (원본 ${fmtMB(S.file.size)}) · ${secs}초${extras ? ` · ${extras}도 함께` : ''}${verdict} · ${where}`;
+    S.resultNote = `${S.results.length}개 · 모두 ${fmtMB(total)} (원본 ${fmtMB(S.file.shown ?? S.file.size)}) · ${secs}초${extras ? ` · ${extras}도 함께` : ''}${verdict} · ${where}`;
+    // "no compression" files much smaller than the original: the original's textures were replaced, not compressed
+    if (S.sizeTarget < 0 && S.results.length && total / S.results.length < (S.file.shown ?? S.file.size) * 0.5)
+      S.resultNote += ' · 압축은 하지 않았어요. 원본보다 작은 건 원본의 큰 텍스처를 쓰던 부분에 모두 새 재질을 입혀서, 그 텍스처가 파일에서 빠졌기 때문이에요(삼각형 수는 원본 그대로).';
     toast(where);
   } catch (e) {
     console.error(e);
@@ -1733,7 +1887,7 @@ function variantJson(plan, names, photoFiles, made) {
   const mm = (v) => (Number.isFinite(v) ? Math.round(v) : null);
   const data = {
     generator: `가구 스킨 스튜디오 ${VERSION}`, created: new Date().toISOString(), product: S.prefix || S.file.base,
-    source: { file: S.file.name, bytes: S.file.size },
+    source: { file: S.file.name, bytes: S.file.shown ?? S.file.size, ...(S.turned ? { straightenedDeg: S.turned.deg } : {}) },
     units: 'm', up: '+Y', origin: 'floor-center', floorGapMm: S.liftMm, sizeMm: { w: mm(r.w), d: mm(r.d), h: mm(r.h) },
     groups: groups.map((g, i) => ({ index: i + 1, name: g.name, parts: g.parts.length })),
     variants: plan.map((combo, i) => {
@@ -2212,6 +2366,18 @@ document.addEventListener('click', async (e) => {
       t.setAttribute('aria-pressed', S.dimsOn);
       viewer.setDimensionsVisible(S.dimsOn);
       break;
+    case 'turn-fix':
+      if (S.info?.yaw) await straightenModel(S.turned?.orig || S.srcFile, (S.turned?.deg || 0) + S.info.yaw.deg);
+      break;
+    case 'turn-undo':
+      if (S.turned) await straightenModel(S.turned.orig, 0);
+      break;
+    case 'turn-manual': {
+      const v = parseFloat(String($('#turnDeg')?.value || '').replace(',', '.').replace('−', '-'));
+      if (!Number.isFinite(v) || !v || Math.abs(v) > 180) { toast('돌릴 각도를 숫자로 넣어 주세요. 예: -2.5'); $('#turnDeg')?.focus(); break; }
+      await straightenModel(S.turned?.orig || S.srcFile, (S.turned?.deg || 0) + v);
+      break;
+    }
     case 'swap-axes':
       S.axesSwapped = !S.axesSwapped;
       S.axes = swapAxes(S.axes);
@@ -2321,13 +2487,11 @@ document.addEventListener('click', async (e) => {
     case 'rotate': if (g) setPatternAngle(g, +t.dataset.rot); break;
     case 'photo-rotate-reset': photo.rotate = 0; renderPhotoFields(); drawPhotoPreview(); break;
     case 'lift-default': setLift(LIFT_DEFAULT); renderExport(); break;
-    case 'quality':
-      S.quality = t.dataset.q;
-      renderExport();
-      savePrefs();
-      for (const x of S.groups) updatePreview(x);
+    case 'size-target':
+      if (t.dataset.mb === 'custom') { S.sizeCustom = true; renderExport(); $('#sizeTargetMb')?.focus(); break; }
+      S.sizeTarget = +t.dataset.mb; S.sizeCustom = false;
+      renderExport(); saveWorkSoon(); savePrefs();
       break;
-    case 'kept-tex': S.keptTex = +t.dataset.size; renderExport(); savePrefs(); break;
     case 'photo-angle': {
       const a = t.dataset.angle, on = S.photo.angles.includes(a);
       if (on && S.photo.angles.length === 1) { toast('각도는 하나 이상 골라야 해요.'); break; }
@@ -2443,6 +2607,12 @@ document.addEventListener('change', async (e) => {
     if (S.sizeLock) { S.sizeAnchor = S.size.h ? 'h' : S.size.w ? 'w' : S.size.d ? 'd' : 'h'; syncLockedSize(); }
     applySize(); renderInfo(); renderMaterial(); renderExport();
   }
+  else if (t.id === 'sizeTargetMb') {
+    const v = parseFloat(String(t.value).replace(',', '.'));
+    if (Number.isFinite(v) && v > 0) S.sizeTarget = Math.min(500, Math.max(1, Math.round(v * 10) / 10));
+    else toast('1 이상의 숫자(MB)를 넣어 주세요.');
+    renderExport(); saveWorkSoon(); savePrefs();
+  }
   else if (t.id === 'compat') { S.compat = t.checked; saveWorkSoon(); savePrefs(); }
   else if (t.id === 'rotNum') { const g = activeGroup(); if (g) t.value = g.rotate; } // show the angle actually used (-180..180)
   else if (t.id === 'liftMm') { setLift(parseFloat(String(t.value).replace(',', '.'))); renderExport(); }
@@ -2492,6 +2662,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.selection.size) { S.selection.clear(); refreshAll(); }
   if (e.key === 'F1') { e.preventDefault(); if (!$('#helpDialog').open) $('#helpDialog').showModal(); }
   if (e.key === 'Enter' && e.target.id === 'hexInput') { e.preventDefault(); $('[data-action="hex-add"]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'turnDeg') { e.preventDefault(); $('[data-action="turn-manual"]')?.click(); }
   if (e.key === 'Enter' && e.target.id === 'sizeInput') { e.preventDefault(); $('[data-action="size-add"]')?.click(); }
   if (e.key === 'Enter' && /^size[WDH]$/.test(e.target.id)) e.target.blur();
   if (e.key === 'Enter' && e.target.id === 'cutMm') { e.preventDefault(); setCutMm(mmValue(e.target.value), 'box'); applyCut(); }
@@ -2523,6 +2694,17 @@ bindDrop($('#photoDrop'), loadPhoto);
     $('#drop .drop-card').append(note);
   }
   try {
+    const seed = $('#defaults-data');
+    const b64 = seed?.textContent.trim();
+    if (b64 && !b64.startsWith('/*')) {
+      try {
+        const r = await store.seedDefaults(() => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), seed.dataset.tag);
+        if (r && (r.materials || r.colors)) toast(`기본 재질 ${r.materials}개와 색 ${r.colors}개를 넣어 두었어요. ‘재질·색 관리’에서 볼 수 있어요.`);
+      } catch (e) {
+        console.warn('기본 재질을 넣지 못했어요', e);
+      }
+      seed.textContent = ''; // the bytes are no longer needed
+    }
     S.colors = await store.getKV('colors', []);
     applyPrefs(await store.getKV('prefs', null));
     for (const m of await store.listMaterials()) addUserMaterial(m);
@@ -2533,4 +2715,4 @@ bindDrop($('#photoDrop'), loadPhoto);
   refreshAll();
 })();
 
-window.__studio = { S, openFile, runExport, viewer, newGroup, addChoice, updatePreview, setActive, call, saveWorkNow, setCompare, refreshAll, savePrefs, renderExport, qcReport, variantName, materialById, setPatternAngle, openEditDialog, savePhotoMaterial, tileUV, currentXf, store, followersOf };
+window.__studio = { S, openFile, runExport, viewer, newGroup, addChoice, updatePreview, setActive, call, saveWorkNow, setCompare, refreshAll, savePrefs, renderExport, qcReport, variantName, materialById, setPatternAngle, openEditDialog, savePhotoMaterial, tileUV, currentXf, store, followersOf, sizeChoices };

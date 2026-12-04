@@ -499,6 +499,7 @@ function settleNormals(p, iters = 4) {
  * extent. Its own normals count too, so smooth and glossy areas keep their shading.
  */
 function simplifyKept(p, o) {
+  if (o.keepSimplify >= 1) return; // best quality: every triangle stays
   const P = p.getAttribute('POSITION'), N = p.getAttribute('NORMAL');
   const box = bboxOf(P.getArray());
   const I = p.getIndices();
@@ -539,6 +540,41 @@ export function releaseSource(ctx) {
 /** Older files from this program are quantized; work on plain floats. */
 export async function plainFloats(doc) {
   if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === 'KHR_mesh_quantization')) await doc.transform(dequantize());
+}
+
+/**
+ * Turn the whole model by deg about the vertical (+Y) axis and bake the turn into the vertices
+ * (positions, normals, tangents), so every node ends up without a transform. The furniture then
+ * stands squarely along X / Z (see size.footprintYaw) and any viewer measures it the same way.
+ * Textures, materials and UVs stay exactly as they are. Call after plainFloats.
+ */
+export function straightenDocument(doc, deg) {
+  const root = doc.getRoot();
+  const scene = root.getDefaultScene() || root.listScenes()[0];
+  if (!scene) return;
+  const t = (deg * Math.PI) / 360;
+  const turn = doc.createNode('straighten').setRotation([0, Math.sin(t), 0, Math.cos(t)]);
+  for (const c of scene.listChildren()) { scene.removeChild(c); turn.addChild(c); }
+  scene.addChild(turn);
+  // a mesh drawn by several nodes gets its own copy per node, so each is baked once
+  const owner = new Map();
+  const walk = (n, fn) => { fn(n); for (const c of n.listChildren()) walk(c, fn); };
+  walk(turn, (n) => {
+    const m = n.getMesh();
+    if (!m) return;
+    if (owner.has(m)) n.setMesh(m.clone()); else owner.set(m, n);
+  });
+  // world matrices top-down: each node's matrix is pushed into its children and its mesh
+  walk(turn, (n) => {
+    const M = n.getMatrix();
+    const mesh = n.getMesh();
+    if (mesh) transformMesh(mesh, M);
+    for (const c of n.listChildren()) c.setMatrix(mulMat4(M, c.getMatrix()));
+    n.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  });
+  scene.removeChild(turn);
+  for (const c of turn.listChildren()) { turn.removeChild(c); scene.addChild(c); }
+  turn.dispose();
 }
 
 // ---------- materials ----------
@@ -740,20 +776,29 @@ function dropUnusedMaterials(doc) {
  * liftM raises the furniture off the floor (see liftDocument) in the written copy only.
  */
 export async function encodeVariant(io, doc, opts = {}) {
-  const { meshopt = true, liftM = 0 } = opts;
+  const { meshopt = true, liftM = 0, fineNormals = false } = opts;
   const copy = cloneDocument(doc);
   dropUnusedMaterials(copy);
   liftDocument(copy, liftM);
+  if (opts.raw) {
+    // no compression: plain float geometry, images as they are
+    await copy.transform(prune({ keepExtras: true }));
+    for (const ext of copy.getRoot().listExtensionsUsed())
+      if (ext.extensionName === 'EXT_meshopt_compression' || ext.extensionName === 'KHR_mesh_quantization') ext.dispose();
+    tidyExtensions(copy, false);
+    return io.writeBinary(copy);
+  }
   if (meshopt) {
     await MeshoptEncoder.ready;
-    await copy.transform(prune({ keepExtras: true }), reorder({ encoder: MeshoptEncoder }), quantize());
+    // best steps: texture coordinates in 14 bits, so an 8K texture is still sampled where it should be
+    await copy.transform(prune({ keepExtras: true }), reorder({ encoder: MeshoptEncoder }), quantize(fineNormals ? { quantizeTexcoord: 14 } : {}));
     // FILTER stores normals in 8 bits (octahedral), fine for most finishes but visible as sparkle and
     // broken highlights on a mirror-like one; QUANTIZE keeps them at 10 bits (a few % bigger file)
-    const fine = copy.getRoot().listMaterials().some(glossyMaterial);
+    const fine = fineNormals || copy.getRoot().listMaterials().some(glossyMaterial);
     const method = EXTMeshoptCompression.EncoderMethod[fine ? 'QUANTIZE' : 'FILTER'];
     copy.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method });
   } else {
-    await copy.transform(prune({ keepExtras: true }), quantize());
+    await copy.transform(prune({ keepExtras: true }), quantize(fineNormals ? { quantizeTexcoord: 14 } : {}));
   }
   copy.createExtension(KHRMeshQuantization).setRequired(true);
   tidyExtensions(copy, meshopt);

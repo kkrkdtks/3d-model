@@ -31,6 +31,12 @@ const files = {};
 for (const m of library.materials)
   for (const p of Object.values(m.maps || {})) files[p] = (await fs.readFile(path.join(ROOT, 'materials', p))).toString('base64');
 
+// the starting library every PC gets (materials/defaults/*.zip, made with 재질·색 관리 → 내보내기)
+const defaultsDir = path.join(ROOT, 'materials', 'defaults');
+const defaultsZip = (await fs.readdir(defaultsDir).catch(() => [])).filter((f) => f.endsWith('.zip')).sort().pop();
+const defaults = defaultsZip ? (await fs.readFile(path.join(defaultsDir, defaultsZip))).toString('base64') : '';
+const defaultsTag = defaultsZip ? defaultsZip.replace(/\.zip$/, '') : '';
+
 // inline code must not close its <script> element early
 const inline = (code) => code.replace(/<\/script/gi, '<\\/script');
 let html = await fs.readFile(path.join(ROOT, 'app/index.html'), 'utf8');
@@ -38,6 +44,8 @@ html = html
   .replace('/*__CSS__*/', () => css)
   .replace('/*__WORKER__*/', () => inline(worker))
   .replace('/*__LIBRARY__*/', () => JSON.stringify({ library, files }).replace(/</g, '\\u003c'))
+  .replace('/*__DEFAULTS_TAG__*/', () => defaultsTag)
+  .replace('/*__DEFAULTS__*/', () => defaults)
   .replace('/*__MAIN__*/', () => inline(main));
 
 const out = path.join(ROOT, 'dist', 'skin-studio.html');
@@ -46,4 +54,4 @@ await fs.mkdir(path.dirname(out), { recursive: true });
 await fs.writeFile(`${out}.tmp`, html);
 await fs.rename(`${out}.tmp`, out);
 const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)}KB`;
-console.log(`dist/skin-studio.html ${kb(html)} (main ${kb(main)}, worker ${kb(worker)}, textures ${Object.keys(files).length}) v${version}`);
+console.log(`dist/skin-studio.html ${kb(html)} (main ${kb(main)}, worker ${kb(worker)}, textures ${Object.keys(files).length}, starting library ${defaultsZip || 'none'} ${kb(defaults)}) v${version}`);

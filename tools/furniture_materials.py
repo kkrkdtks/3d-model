@@ -1046,6 +1046,158 @@ def gen_clione_biosil(n=2048, seed=94):
     return dict(albedo=alb, height=norm01(H), roughness=rough, ao=1 - 0.05 * (1 - cell))
 
 
+def gen_clione_hermosa(n=2048, seed=97):
+    """Clione HERMOSA GOOSE leather (에르모사 구스 천연가죽): a soft aniline-dyed full-grain hide as on
+    the brand's colour chart: an almost smooth face with a very fine, shallow natural grain (tiny cells
+    under 1 mm), a few faint growth lines, and the open, cloudy depth of tone of an aniline dye (darker
+    and lighter clouds a few centimetres across); a soft, low satin sheen."""
+    rng = np.random.default_rng(seed)
+    F1, F2, _ = worley(n, 260, rng, jitter=1.0, aniso=1.15, dx=0.5 * band(n, rng, 3, 12), dy=0.5 * band(n, rng, 3, 12))
+    cell = smoothstep(0.0, 0.5, F2 - F1) ** 0.7
+    G1, G2, _ = worley(n, 70, rng, jitter=1.0, dx=0.4 * band(n, rng, 3, 10), dy=0.4 * band(n, rng, 3, 10))
+    soft = smoothstep(0.0, 0.7, G2 - G1) ** 0.5
+    gl = warp(band(n, rng, 3, 10, ex=3.0), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    lines = np.exp(-(gl / 0.04) ** 2)
+    cloud = warp(band(n, rng, 1.5, 6), 40 * band(n, rng, 2, 6), 40 * band(n, rng, 2, 6))
+    cloud2 = band(n, rng, 4, 14)
+    H = 0.3 * blur(cell, 0.7) + 0.15 * blur(soft, 1.5) - 0.12 * blur(lines, 2.0) + 0.2 * blur(band(n, rng, 1.5, 6), 4)
+    alb = 1 + 0.035 * cloud + 0.015 * cloud2 - 0.02 * (1 - cell) - 0.015 * blur(lines, 1.5)
+    rough = 0.5 + 0.04 * (1 - cell) + 0.03 * (1 - soft) - 0.03 * cloud
+    ao = 1 - 0.05 * (1 - cell) - 0.04 * (1 - soft) - 0.05 * blur(lines, 1.5)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
+def gen_clione_fjord(n=2048, seed=98):
+    """Clione FJORD swing sofa leather (피오르 밀드 가죽): a heavily drum-milled cowhide as on the
+    brand's 14-colour chart: a bold, irregular, rounded pebble (about 3-6 mm) with wavy folds between
+    the pebbles, finer cells on each one, an even, pigmented colour and a soft sheen."""
+    rng = np.random.default_rng(seed)
+    F1, F2, _ = worley(n, 170, rng, jitter=1.0, aniso=1.2, dx=0.6 * band(n, rng, 3, 12), dy=0.6 * band(n, rng, 3, 12))
+    cell = smoothstep(0.0, 0.5, F2 - F1) ** 0.8
+    G1, G2, GID = worley(n, 34, rng, jitter=1.0, aniso=1.2, dx=0.75 * band(n, rng, 3, 12), dy=0.75 * band(n, rng, 3, 12))
+    pebble = smoothstep(0.0, 0.9, G2 - G1) ** 0.5
+    P1, P2, _ = worley(n, 72, rng, jitter=1.0, dx=0.6 * band(n, rng, 3, 12), dy=0.6 * band(n, rng, 3, 12))
+    small = smoothstep(0.0, 0.8, P2 - P1) ** 0.6
+    lift = (0.7 + 0.6 * rng.random(34 * 34).astype(np.float32))[GID]
+    cloud = band(n, rng, 1.5, 7)
+    peb = 0.7 * blur(pebble * lift, 2.2) + 0.3 * blur(small, 1.6)
+    H = 0.1 * blur(cell, 0.8) + 0.5 * peb + 0.12 * band(n, rng, 1.5, 6)
+    fold = 1 - norm01(peb)
+    alb = 1 + 0.02 * cloud - 0.02 * fold ** 2 - 0.015 * (1 - cell)
+    rough = 0.47 + 0.04 * (1 - cell) + 0.05 * fold + 0.02 * cloud
+    ao = 1 - 0.15 * fold ** 1.5 - 0.05 * (1 - cell)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
+# ---------------------------------------------------------------- Jakomo leather sofas
+
+def gen_jakomo_ople(n=2048, seed=95):
+    """Jakomo OPLE (오플 천연면피 소가죽): Korean top-grain cowhide with only a light surface
+    finish, so the natural grain shows: a fine, even pebble of small rounded cells (about 1-1.5 mm)
+    with a slightly bigger, softer pebble under it, a little cloudy depth of tone and a moist,
+    soft satin look (no lacquer gloss)."""
+    rng = np.random.default_rng(seed)
+    F1, F2, _ = worley(n, 120, rng, jitter=0.95, aniso=1.1, dx=0.5 * band(n, rng, 3, 12), dy=0.5 * band(n, rng, 3, 12))
+    cell = smoothstep(0.0, 0.5, F2 - F1) ** 0.6
+    G1, G2, _ = worley(n, 46, rng, jitter=1.0, dx=0.4 * band(n, rng, 3, 10), dy=0.4 * band(n, rng, 3, 10))
+    pebble = smoothstep(0.0, 0.7, G2 - G1) ** 0.5
+    cloud = band(n, rng, 1.5, 8)
+    # soft growth lines, few and shallow (the hide is selected and evenly finished)
+    gl = warp(band(n, rng, 3, 10, ex=3.0), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    lines = np.exp(-(gl / 0.05) ** 2)
+    H = 0.22 * blur(cell, 0.9) + 0.2 * blur(pebble, 1.5) - 0.15 * blur(lines, 2.0) + 0.15 * band(n, rng, 1.5, 6)
+    # an even, finished hide: only a faint cloudiness (light colours showed it as blotches)
+    alb = 1 + 0.015 * cloud - 0.025 * (1 - cell) - 0.01 * (1 - pebble) - 0.012 * blur(lines, 1.5)
+    rough = 0.5 + 0.06 * (1 - cell) + 0.04 * (1 - pebble) + 0.02 * cloud
+    ao = 1 - 0.08 * (1 - cell) - 0.06 * (1 - pebble) - 0.06 * blur(lines, 1.5)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
+def gen_jakomo_lecce(n=2048, seed=96):
+    """Jakomo LECCE (레체 이태리 천연면피 소가죽): Italian full-grain cowhide, drum-milled so the
+    grain rises into a soft, pronounced pebble (about 2-4 mm) over the fine natural cells; a
+    semi-aniline finish gives a gentle two-tone depth and a soft, slightly richer sheen."""
+    rng = np.random.default_rng(seed)
+    F1, F2, _ = worley(n, 150, rng, jitter=1.0, aniso=1.2, dx=0.6 * band(n, rng, 3, 12), dy=0.6 * band(n, rng, 3, 12))
+    cell = smoothstep(0.0, 0.5, F2 - F1) ** 0.8
+    G1, G2, GID = worley(n, 30, rng, jitter=1.0, dx=0.35 * band(n, rng, 3, 10), dy=0.35 * band(n, rng, 3, 10))
+    pebble = smoothstep(0.0, 0.8, G2 - G1) ** 0.45
+    lift = (0.8 + 0.4 * rng.random(30 * 30).astype(np.float32))[GID]
+    cloud = warp(band(n, rng, 1.5, 7), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    H = 0.12 * blur(cell, 0.8) + 0.38 * blur(pebble * lift, 1.8) + 0.18 * band(n, rng, 1.5, 6)
+    # semi-aniline: the pebble tops a touch lighter, the folds between them a touch deeper
+    alb = 1 + 0.03 * cloud + 0.025 * (norm01(blur(pebble, 1.5)) - 0.5) - 0.02 * (1 - cell)
+    rough = 0.44 + 0.05 * (1 - cell) + 0.06 * (1 - pebble) + 0.02 * cloud
+    ao = 1 - 0.14 * (1 - pebble) - 0.05 * (1 - cell)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
+# ---------------------------------------------------------------- MUUMU leather sofas
+
+def _crease_net(n, rng, cells, width, aniso=1.25, wob=0.7, crinkle=0.0):
+    """A net of thin creases: the borders of irregular cells. Returns (crease 0..1 on the borders,
+    dome 0..1 rising from the border to the middle of each cell, cell id)."""
+    F1, F2, ID = worley(n, cells, rng, jitter=1.0, aniso=aniso, dx=wob * band(n, rng, 3, 12), dy=wob * band(n, rng, 3, 12))
+    d = F2 - F1
+    if crinkle:  # bend the straight cell borders into the wavering lines of skin
+        wx, wy = crinkle * band(n, rng, 25, 70), crinkle * band(n, rng, 25, 70)
+        d = warp(d, wx, wy)
+        ID = None
+    return np.exp(-(d / width) ** 2), smoothstep(0.0, 0.55, d) ** 0.6, ID
+
+
+def gen_muumu_chaos(n=2048, seed=103):
+    """MUUMU CHAOS (카오스): full-grain semi-aniline cowhide with a soft two-tone finish, read from
+    sunny's high-resolution swatch photos MUUMU 09 930 / 951 / 955 / 964 (2026-11-16; the folds of the
+    gathered swatch are the photo, not the hide). The natural grain kept as it is: flat-topped,
+    polygonal pebbles of uneven size (about 2-5 mm) parted by narrow creases, each pebble cut again
+    by finer, fainter creases (1-1.5 mm), and a few longer wrinkle lines that run across several
+    pebbles. The two tone is in the grain, not in patches: the creases hold the darker tone and the
+    pebble tops are a little lighter, with a mild cloud over it. Matte to satin."""
+    rng = np.random.default_rng(seed)
+    big, dome, ID = _crease_net(n, rng, 46, 0.06, aniso=1.4, wob=1.3)
+    mid, dome2, _ = _crease_net(n, rng, 92, 0.08, aniso=1.3, wob=1.0, crinkle=5)
+    fine, _, _ = _crease_net(n, rng, 170, 0.09, aniso=1.15, wob=0.6, crinkle=3)
+    # the grain is bolder in some places and flatter in others, as on a hide
+    bold = 0.75 + 0.25 * warp(band(n, rng, 1.5, 5), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    lift = (0.8 + 0.4 * rng.random(46 * 46).astype(np.float32))[ID]
+    wl = warp(band(n, rng, 5, 16, ex=3.0, angle=25), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    wrinkle = np.exp(-(wl / 0.03) ** 2) * smoothstep(0.0, 0.6, band(n, rng, 3, 9))
+    crease = np.clip(big + 0.85 * mid * (1 - big) + 0.5 * fine * (1 - big) + 0.7 * wrinkle, 0, 1.3) * bold
+    cloud = warp(band(n, rng, 1.5, 6), 30 * band(n, rng, 2, 6), 30 * band(n, rng, 2, 6))
+    top = blur(dome * lift, 1.0)
+    H = 0.45 * top + 0.3 * blur(dome2, 0.8) - 0.6 * blur(crease, 0.9) + 0.08 * band(n, rng, 1.5, 6) + 0.05 * blur(band(n, rng, 80, 220), 0.8)
+    alb = 1 + 0.04 * (norm01(top) - 0.5) - 0.1 * blur(crease, 1.0) + 0.03 * cloud + 0.012 * blur(band(n, rng, 60, 160), 0.6)
+    rough = 0.5 + 0.1 * blur(crease, 1.0) - 0.04 * (norm01(top) - 0.5) + 0.02 * cloud
+    ao = 1 - 0.3 * blur(crease, 1.2)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
+def gen_muumu_vintagecore(n=2048, seed=104):
+    """MUUMU VINTAGE CORE (빈티지코어): full-grain aniline pull-up cowhide finished with oil and wax,
+    read from sunny's high-resolution swatch photos MUUMU 09 970 / 978 / 982 / 990 (2026-11-16). A
+    smooth, tight face with a glossy waxed sheen; over it a fine web of hairline grain creases
+    (cells of 1.5-3 mm, the web denser in some places and nearly absent in others) that show PALE on
+    the colour (pull-up: the wax breaks light where the hide creased) and catch the light on the dark
+    colours; a few longer pale pull-up lines; the aniline colour drifts in soft clouds."""
+    rng = np.random.default_rng(seed)
+    web, _, _ = _crease_net(n, rng, 85, 0.07, aniso=1.5, wob=1.2, crinkle=7)
+    web2, _, _ = _crease_net(n, rng, 150, 0.09, aniso=1.3, wob=0.9, crinkle=5)
+    dense = smoothstep(-0.45, 0.45, warp(band(n, rng, 2, 7), 35 * band(n, rng, 2, 6), 35 * band(n, rng, 2, 6)))
+    broken = smoothstep(-0.3, 0.3, band(n, rng, 20, 60))  # the lines break up along their length
+    vein = (web * (0.4 + 0.6 * broken) + 0.6 * web2 * smoothstep(-0.3, 0.4, band(n, rng, 12, 40))) * (0.6 + 0.4 * dense)
+    pl = warp(band(n, rng, 4, 14, ex=4.0, angle=-30), 25 * band(n, rng, 2, 6), 25 * band(n, rng, 2, 6))
+    pull = np.exp(-(pl / 0.02) ** 2) * smoothstep(0.1, 0.7, band(n, rng, 2, 7))
+    cloud = warp(band(n, rng, 1.2, 5), 45 * band(n, rng, 1.5, 5), 45 * band(n, rng, 1.5, 5))
+    mottle = warp(band(n, rng, 5, 16), 18 * band(n, rng, 2, 6), 18 * band(n, rng, 2, 6))
+    marks = np.clip(blur(vein, 0.7) + 0.8 * blur(pull, 0.8), 0, 1.2)
+    H = -0.5 * blur(vein, 0.8) - 0.3 * blur(pull, 0.9) + 0.25 * blur(band(n, rng, 1.5, 6), 3)
+    alb = 1 + 0.06 * cloud + 0.035 * mottle + 0.21 * marks
+    rough = 0.5 - 0.03 * cloud + 0.12 * marks  # v1.10.1: sunny asked for half the gloss (was 0.3)
+    ao = 1 - 0.04 * blur(vein, 1.0)
+    return dict(albedo=alb, height=norm01(H), roughness=rough, ao=ao)
+
+
 # ---------------------------------------------------------------- the library
 
 def M(id, name, cat, palette, gen, tile, **kw):
@@ -1073,6 +1225,16 @@ MATERIALS = [
     M('clione-flocking', '플로킹 패브릭', '클리오네', 'clione-fabric', gen_clione_flock, 9, relief=0.9, sheen=(0.8, 0.45), swatchHex='#E0DDD3'),
     M('clione-leather', '전체 천연가죽', '클리오네', 'clione-leather', gen_clione_leather, 16, relief=0.14, swatchHex='#2C2C2D'),
     M('clione-biosil', '신소재 바이오실 패브릭', '클리오네', 'clione-leather', gen_clione_biosil, 24, relief=0.05, swatchHex='#8C5C3A'),
+    # the hides of two Clione sofas, each with its own colour chart (2026-11-11)
+    M('clione-hermosa', '에르모사 구스 천연가죽', '클리오네', 'clione-hermosa', gen_clione_hermosa, 20, relief=0.12, swatchHex='#4A4E48'),
+    M('clione-fjord', '피오르 밀드 천연가죽', '클리오네', 'clione-fjord', gen_clione_fjord, 16, relief=0.2, swatchHex='#A97855'),
+    # Jakomo leather sofas: the two hides of the Jakomo pages (colours from the pages' colour charts)
+    M('jakomo-ople', '오플 천연면피 소가죽', '자코모', 'jakomo-ople', gen_jakomo_ople, 12, relief=0.1, swatchHex='#615346'),
+    M('jakomo-lecce', '레체 이태리 천연면피 소가죽', '자코모', 'jakomo-lecce', gen_jakomo_lecce, 16, relief=0.16, swatchHex='#505337'),
+    # MUUMU leather sofas: the two hides of the MUUMU LEATHER COLLECTION, made from sunny's high-resolution
+    # swatch photos (2026-11-16; v1.8-v1.9.1 had four cards guessed from fewer pictures, see ALIAS in app/main.js)
+    M('muumu-vintagecore', '빈티지코어 가죽', '뮤무', 'muumu-vintagecore', gen_muumu_vintagecore, 16, size=2048, nsize=2048, relief=0.1, minMean=0.62, swatchHex='#AB660A'),
+    M('muumu-chaos', '카오스 가죽', '뮤무', 'muumu-chaos', gen_muumu_chaos, 16, relief=0.45, minMean=0.62, swatchHex='#82471D'),
     # stone
     M('stone-carrara', '카라라 대리석', '대리석', 'stone', gen_marble_carrara, 150, size=2048, swatchHex='#E6E3DD', swatchCm=60),
     M('stone-carrara-honed', '카라라 무광 (혼드)', '대리석', 'stone', 'stone-carrara', 150, roughness=0.42, swatchHex='#E6E3DD', swatchCm=60),
@@ -1155,6 +1317,48 @@ CLIONE_COLORS = {
                                  {'id': 'clione-ivory', 'name': '클리오네 아이보리', 'hex': '#E0DDD3'}]),
     'clione-leather': ('leather', [{'id': 'clione-black', 'name': '클리오네 블랙', 'hex': '#2C2C2D'},
                                    {'id': 'clione-cognac', 'name': '클리오네 코냑', 'hex': '#8C5C3A'}]),
+    # Hermosa Goose (6) and Fjord swing sofa (14) colour charts sent by sunny 2026-11-11: each chip is the
+    # chart's median colour taken down 1.2x with 10% more saturation (as the Jakomo charts), so a lit seat
+    # looks like the chip
+    'clione-hermosa': ('leather', [{'id': 'clh-' + i, 'name': '에르모사 ' + n, 'hex': h} for i, n, h in (
+        ('ice', '아이스', '#908577'), ('orange', '오렌지', '#8E5D35'), ('moss-green', '모스 그린', '#3E413C'), ('cognac', '코냑', '#7E4924'), ('gold-brown', '골드 브라운', '#66523C'), ('black', '블랙', '#2B2B2C'))]),
+    'clione-fjord': ('leather', [{'id': 'clf-' + i, 'name': '피오르 ' + n, 'hex': h} for i, n, h in (
+        ('ice', '아이스', '#AFA99E'), ('beige', '베이지', '#AFA697'), ('lucky-gray', '럭키 그레이', '#959593'), ('lotus', '로투스', '#A6A8A5'), ('light-gray', '라이트 그레이', '#5E5E60'), ('grey', '그레이', '#7E6F5E'), ('cognac', '코냑', '#906343'), ('aqua-blue', '아쿠아 블루', '#596472'), ('peacock', '피콕', '#3D505E'), ('deep-green', '딥 그린', '#4A5757'), ('choco', '초코', '#2F2D29'), ('deep-gray', '딥 그레이', '#4D4C48'), ('navy', '네이비', '#303136'), ('black', '블랙', '#373739'))]),
+}
+# the Jakomo colour charts (OPLE: 15 colours; LECCE: 13), ahead of the usual leather colours. Each chip
+# is the chart photo's mid-lit colour taken down by the viewer's brightness on a lit seat (about 1.2x)
+# with 10% more saturation, so a rendered seat looks like the chart chip.
+JAKOMO_COLORS = {
+    'jakomo-ople': ('leather', [{'id': 'jk-' + i, 'name': n, 'hex': h} for i, n, h in (
+        ('cream-white', '크림화이트', '#ABA79E'), ('cream-ivory', '크림아이보리', '#9E9487'), ('light-gray', '라이트그레이', '#A4A29F'),
+        ('gray', '그레이', '#696866'), ('latte', '라떼', '#7A6D5F'), ('camel', '카멜', '#615346'),
+        ('indie-pink', '인디핑크', '#8E7471'), ('orange', '오렌지', '#815438'), ('moca', '모카', '#433A35'),
+        ('light-mint', '라이트민트', '#AEB7B5'), ('misty-blue', '미스티블루', '#627379'), ('navy', '네이비', '#353742'),
+        ('khaki-green', '카키그린', '#7A8065'), ('green', '그린', '#334A3D'), ('black', '블랙', '#2F2F2F'))]),
+    'jakomo-lecce': ('leather', [{'id': 'jk-lecce-' + i, 'name': n, 'hex': h} for i, n, h in (
+        ('white', '레체화이트', '#BEBDBB'), ('white-sand', '레체화이트샌드', '#ABA69F'), ('beige', '레체베이지', '#908278'),
+        ('gray', '레체그레이', '#8C8782'), ('blue', '레체블루', '#576873'), ('charcoal', '레체차콜', '#494949'),
+        ('pink', '레체핑크', '#735655'), ('brown', '레체브라운', '#946948'), ('amber-orange', '레체앰버오렌지', '#7B5235'),
+        ('green', '레체그린', '#40524D'), ('khaki-green', '레체카키그린', '#505337'), ('dark-brown', '레체다크브라운', '#2D1D1B'),
+        ('black', '레체블랙', '#262626'))]),
+}
+# MUUMU LEATHER COLLECTION colours, each read from sunny's high-resolution swatch photo (code in brackets):
+# the photo's mid-lit colour (pixels between the 55th and 75th brightness percentile, so the shadows and
+# highlights of the gathered folds are left out; photo hex in the comment) taken down 1.2x with 10% more
+# saturation (as the Jakomo charts), so a lit seat looks like the swatch. 라테 has no large photo in the
+# set of 2026-11-16: it uses the earlier MUUMU 09 939 photo.
+MUUMU_COLORS = {
+    'muumu-vintagecore': ('leather', [{'id': 'vc-' + i, 'name': n, 'hex': h} for i, n, h in (
+        ('crackpaper', '크랙페이퍼', '#ACAAA0'),     # 978 CECCC1
+        ('crackonyx', '크랙오닉스', '#041617'),      # 990 071A1C
+        ('butterscotch', '버터스카치', '#AB660A'),   # 970 CD821E
+        ('terracotta', '테라코타', '#6F3103'))]),    # 982 85410C
+    'muumu-chaos': ('leather', [{'id': 'ch-' + i, 'name': n, 'hex': h} for i, n, h in (
+        ('linenwhite', '린넨화이트', '#A59F99'),     # 964 C6BFB9
+        ('carbonblack', '카본블랙', '#112226'),      # 955 17292E
+        ('musky', '무스키', '#82471D'),              # 951 9C5C2E
+        ('rusk', '러스크', '#74331D'),               # 930 8B442C
+        ('latte', '라테', '#A89986'))]),             # 939 C9B9A4
 }
 METAL_EXTRA = [
     {'id': 'stainless', 'name': '스테인리스', 'hex': '#C9CACB'}, {'id': 'white', 'name': '화이트 스테인', 'hex': '#E4E4E1'},
@@ -1182,7 +1386,7 @@ def srgb(c):
 
 
 # lowest reference brightness (linear) per category, so light chips still come out light
-MIN_MEAN = {'가죽': 0.82, '패브릭': 0.82, '클리오네': 0.82, '대리석': 0.8, '나무': 0.6, '도장': 0.85, '메탈': 0.85, '기타': 0.75}
+MIN_MEAN = {'가죽': 0.82, '패브릭': 0.82, '클리오네': 0.82, '자코모': 0.82, '뮤무': 0.82, '대리석': 0.8, '나무': 0.6, '도장': 0.85, '메탈': 0.85, '기타': 0.75}
 
 
 def normal_from_height(h, strength):
@@ -1346,7 +1550,7 @@ def main(argv):
     lib['materials'] = mats
     for k, v in PALETTES.items():
         lib['palettes'][k] = v
-    for k, (base, first) in CLIONE_COLORS.items():
+    for k, (base, first) in {**CLIONE_COLORS, **JAKOMO_COLORS, **MUUMU_COLORS}.items():
         have = {c['hex'] for c in first}
         lib['palettes'][k] = first + [c for c in lib['palettes'][base] if c['hex'] not in have]
     have = {c['hex'] for c in lib['palettes']['metal']}
