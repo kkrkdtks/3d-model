@@ -46,8 +46,45 @@ const getBlob = async (path) => {
   return b;
 };
 
-const CATEGORIES = ['가죽', '패브릭', '클리오네', '자코모', '뮤무', '대리석', '나무', '도장', '메탈', '기타'];
+const CATEGORIES = ['가죽', '패브릭', '대리석', '나무', '도장', '메탈', '기타'];
 const PHOTO_TABS = { 가죽: 'leather', 패브릭: 'fabric', 대리석: 'marble', 나무: 'wood', 기타: 'other' };
+// v1.15: every brand's textures sit together in one brand tab (built-in cards and the ones made from photos),
+// next to the kinds. A brand made in the photo dialog becomes a tab of its own after these.
+const BRANDS = ['클리오네', '자코모', '뮤무', '헨지'];
+const BRAND_SEP = /^[\s_\-·:]+/;
+/** The brand a material belongs to: its own brand field (v1.15, '' = none), a built-in brand category,
+ *  or, for materials made before v1.15, a name that starts with a brand ('자코모_젠위브…', '헨지 블랙 오크'). */
+function brandOf(m) {
+  if (!m || m === ORIGINAL) return '';
+  if (typeof m.brand === 'string') return m.brand.trim();
+  if (BRANDS.includes(m.category)) return m.category;
+  if (m.builtin) return '';
+  const name = String(m.name || '');
+  return knownBrands().find((b) => name.startsWith(b) && (name.length === b.length || BRAND_SEP.test(name.slice(b.length)))) || '';
+}
+/** Built-in brands, then brands typed in the photo dialog (kept on their materials). */
+function knownBrands() {
+  const own = [];
+  for (const m of userMaterials) {
+    const b = typeof m.brand === 'string' ? m.brand.trim() : '';
+    if (b && !BRANDS.includes(b) && !own.includes(b)) own.push(b);
+  }
+  return [...BRANDS, ...own];
+}
+/** The tab a material shows in: its brand, or else its kind. */
+const tabOf = (m) => brandOf(m) || m?.category;
+/** What kind of texture it is inside a brand tab (leather, fabric, wood ...). */
+function kindLabel(m) {
+  if (m.category && !BRANDS.includes(m.category) && m.category !== brandOf(m)) return m.category;
+  return /패브릭|원단|직물/.test(m.name || '') || /fabric/.test(m.palette || '') ? '패브릭' : '가죽';
+}
+/** A material's name without its brand in front, for cards inside the brand tab. */
+function shortName(m) {
+  const b = brandOf(m), name = String(m.name || '');
+  if (!b || !name.startsWith(b)) return name;
+  const rest = name.slice(b.length).replace(BRAND_SEP, '');
+  return rest || name;
+}
 const NEUTRAL = '#A89F94';
 const SWATCH_TINT = { leather: '#8E5B3A', fabric: '#A39A8C', paint: '#B7B1A8', metal: '#9EA0A3', stone: '#DAD5CD', 'stone-dark': '#1C1C1E', wood: '#B08A60', glass: '#D9E3E1', rattan: '#C8A26E' };
 const GROUP_COLORS = ['#e07a2f', '#3b7dd8', '#2e9e6e', '#c9487a', '#8c6bd6', '#c9a227', '#3fa3a8', '#b35f3b'];
@@ -685,7 +722,7 @@ function deleteGroup(key) {
 function setActive(key) {
   S.active = key;
   const g = activeGroup();
-  if (g?.pick) S.tab = materialById(g.pick)?.category || S.tab;
+  if (g?.pick) S.tab = tabOf(materialById(g.pick)) || S.tab;
   refreshAll();
 }
 
@@ -789,7 +826,7 @@ function restoreWork(work) {
   S.compat = !!work.compat;
   if (work.prefix) S.prefix = work.prefix;
   const pick = activeGroup()?.pick;
-  if (pick) S.tab = materialById(pick)?.category || S.tab;
+  if (pick) S.tab = tabOf(materialById(pick)) || S.tab;
   for (const g of S.groups) updatePreview(g);
   S.resumed = { saved: work.saved };
   return { groups: S.groups.length, variants: variantPlan().count, dropped };
@@ -1268,14 +1305,14 @@ function cardMeta(m) {
   return gloss;
 }
 
-function matCard(m, g) {
+function matCard(m, g, inBrand = false) {
   const count = g.choices.filter((c) => c.materialId === m.id).length;
   const first = g.choices.find((c) => c.materialId === m.id && c.color);
   const hex = m.colorMode === 'photo' ? '' : first?.color.hex || m.swatchHex || SWATCH_TINT[m.palette] || NEUTRAL;
   const meta = cardMeta(m);
   return `<div class="mat-cell"><button class="mat ${g.pick === m.id ? 'on' : ''}" type="button" data-action="mat-pick" data-id="${esc(m.id)}" title="${esc(m.name)}">
     <img data-swatch="${esc(m.id)}|${hex}" alt="">
-    <span class="cap"><b>${esc(m.name)}</b><small>${meta}</small></span>
+    <span class="cap"><b>${esc(inBrand ? shortName(m) : m.name)}</b><small>${meta}</small></span>
     ${m.colorMode === 'photo' ? '<span class="badge">사진 색</span>' : m.source === 'photo' ? '<span class="badge">사진</span>' : ''}
     ${count ? `<span class="count">${count}</span>` : ''}
   </button>${m.builtin ? '' : `<button class="mat-edit" type="button" data-action="mat-edit" data-id="${esc(m.id)}" title="수정" aria-label="‘${esc(m.name)}’ 수정">✎</button><button class="mat-del" type="button" data-action="mat-delete" data-id="${esc(m.id)}" title="삭제" aria-label="‘${esc(m.name)}’ 삭제">×</button>`}</div>`;
@@ -1315,11 +1352,31 @@ function renderMaterial() {
     return;
   }
   el.classList.remove('dim');
-  const tabs = CATEGORIES.filter((c) => PHOTO_TABS[c] || allMaterials().some((m) => m.category === c));
+  const all = allMaterials();
+  const used = new Set(all.map(tabOf));
+  // kinds that can take a photo always show; brands show when they have textures (built-in brands always)
+  const kindTabs = CATEGORIES.filter((c) => PHOTO_TABS[c] || used.has(c));
+  const brandTabs = knownBrands().filter((b) => BRANDS.includes(b) || used.has(b));
+  const tabs = [...kindTabs.slice(0, 2), ...brandTabs, ...kindTabs.slice(2)];
   if (!tabs.includes(S.tab)) S.tab = tabs[0];
-  const mats = allMaterials().filter((m) => m.category === S.tab);
+  const isBrand = brandTabs.includes(S.tab);
+  const mats = all.filter((m) => tabOf(m) === S.tab);
   const picked = g.pick ? materialById(g.pick) : null;
-  const photoKind = PHOTO_TABS[S.tab];
+  const photoKind = isBrand ? 'leather' : PHOTO_TABS[S.tab];
+  const addCard = photoKind ? `
+      <button class="mat add" type="button" data-action="photo-open" data-kind="${photoKind}" data-brand="${isBrand ? esc(S.tab) : ''}"><span class="plus">＋</span>사진으로<br>${esc(S.tab)} ${isBrand ? '질감' : ''} 만들기</button>` : '';
+  // inside a brand tab, its leathers, fabrics, woods ... each under a small heading (when there is more than one kind)
+  let matsHtml;
+  if (isBrand) {
+    const kinds = [];
+    for (const m of mats) { const k = kindLabel(m); if (!kinds.includes(k)) kinds.push(k); }
+    // kinds in the order the brand's own cards come (클리오네 starts with its fabrics)
+    matsHtml = kinds.map((k) => `${kinds.length > 1 ? `<span class="mats-kind">${esc(k)}</span>` : ''}${mats.filter((m) => kindLabel(m) === k).map((m) => matCard(m, g, true)).join('')}`).join('')
+      + (mats.length ? '' : `<p class="hint mats-empty">아직 ${esc(S.tab)} 질감이 없어요. 사진으로 만들어 넣을 수 있어요.</p>`)
+      + (kinds.length > 1 ? '<span class="mats-kind">새 질감</span>' : '') + addCard;
+  } else {
+    matsHtml = mats.map((m) => matCard(m, g)).join('') + addCard;
+  }
   // a pattern has a direction; the model's own texture recoloured has not
   const directional = (picked && !picked.recolor) || g.choices.some((c) => !materialById(c.materialId)?.recolor);
   el.innerHTML = `${head(3, '질감과 색', `<span class="dot-badge" style="background:${g.color}"></span>`)}
@@ -1327,8 +1384,7 @@ function renderMaterial() {
       <input class="input" id="groupName" value="${esc(g.name)}" maxlength="24"></div>
     ${origCard(g)}
     <div class="tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" aria-selected="${t === S.tab}" data-action="tab" data-tab="${t}" class="${t === S.tab ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <div class="mats">${mats.map((m) => matCard(m, g)).join('')}${photoKind ? `
-      <button class="mat add" type="button" data-action="photo-open" data-kind="${photoKind}"><span class="plus">＋</span>사진으로<br>${S.tab} 만들기</button>` : ''}</div>
+    <div class="mats">${matsHtml}</div>
     ${picked ? colorArea(picked, g) : '<p class="hint">질감을 고르면 색을 고를 수 있어요.</p>'}
     <div class="sub-head"><span class="label">‘${esc(g.name)}’ 변형 ${g.choices.length}개 · 누르면 미리보기</span>
       ${g.choices.length ? '<button class="link" type="button" data-action="choices-clear">모두 빼기</button>' : ''}</div>
@@ -2015,10 +2071,10 @@ function resetPhotoSource() {
   photoProcessed = null;
 }
 
-function openPhotoDialog(kind) {
+function openPhotoDialog(kind, brand = '') {
   const k = KINDS[kind] || KINDS.other;
   resetPhotoSource();
-  Object.assign(photo, { editId: null, kind, colorMode: k.colorMode, widthCm: k.widthCm, bump: k.bump, gloss: k.gloss, contrast: k.contrast, overlap: 0.2, flatten: true, rotate: 0, res: k.colorMode === 'photo' ? 2048 : 1024 });
+  Object.assign(photo, { editId: null, kind, brand, brandNew: false, colorMode: k.colorMode, widthCm: k.widthCm, bump: k.bump, gloss: k.gloss, contrast: k.contrast, overlap: 0.2, flatten: true, rotate: 0, res: k.colorMode === 'photo' ? 2048 : 1024 });
   photo.name = `${k.label} ${userMaterials.filter((m) => m.kind === kind).length + 1}`;
   showPhotoDialog();
 }
@@ -2032,6 +2088,7 @@ async function openEditDialog(id) {
   resetPhotoSource();
   Object.assign(photo, {
     editId: id, kind: KINDS[def.kind] ? def.kind : 'other', colorMode: def.colorMode === 'photo' ? 'photo' : 'tint',
+    brand: brandOf(def), brandNew: false,
     widthCm: def.tileCm, name: def.name,
     bump: made.bump ?? def.normalScale ?? k.bump,
     gloss: made.gloss ?? +Math.min(1, Math.max(0, (0.92 - (def.roughness ?? 0.6)) / 0.8)).toFixed(2),
@@ -2090,6 +2147,10 @@ function renderPhotoFields() {
   ].filter(Boolean);
   $('#photoFields').innerHTML = `
     ${notes.map((n) => `<p class="lock">${n}</p>`).join('')}
+    <div class="field"><span class="label">브랜드 <span class="note">(고르면 그 브랜드 탭에 모여요)</span></span>
+      <div class="seg flat wrap" role="group">${['', ...knownBrands()].map((b) => `<button type="button" data-action="photo-brand" data-brand="${esc(b)}" class="${!photo.brandNew && photo.brand === b ? 'on' : ''}">${b ? esc(b) : '없음'}</button>`).join('')}
+        <button type="button" data-action="photo-brand-new" class="${photo.brandNew ? 'on' : ''}">＋ 새 브랜드</button></div>
+      ${photo.brandNew ? `<input class="input" id="pBrand" value="${esc(photo.brand)}" maxlength="12" placeholder="브랜드 이름 (예: 소팍)" autocomplete="off">` : ''}</div>
     <div class="field"><span class="label">종류</span><div class="seg flat" role="group">${kinds}</div></div>
     <div class="field"><span class="label">색</span>
       <label class="check"><input type="radio" name="pcolor" value="photo" ${photo.colorMode === 'photo' ? 'checked' : ''} ${lockKind}><span>사진 색 그대로<small>대리석·나무처럼 무늬에 색이 있는 재질</small></span></label>
@@ -2221,8 +2282,9 @@ async function savePhotoMaterial(asCopy = false) {
     }
     let name = photo.name.trim() || k.label;
     if (asCopy && before && name === before.name) name = `${name} 사본`;
+    const brand = String(photo.brand || '').trim().slice(0, 12);
     const def = {
-      id, name, category: k.category, kind: photo.kind,
+      id, name, category: k.category, kind: photo.kind, brand,
       ...(photo.colorMode === 'tint' ? { palette: photo.kind === 'leather' ? 'leather' : 'fabric' } : {}),
       colorMode: photo.colorMode, tileCm: widthCm, tileHeightCm: +(widthCm * aspect).toFixed(2),
       roughness: surf.roughness, metallic: 0, normalScale: +photo.bump.toFixed(2),
@@ -2244,9 +2306,10 @@ async function savePhotoMaterial(asCopy = false) {
     const g = activeGroup();
     if (replacing) {
       for (const x of S.groups) if (x.choices.some((c) => c.materialId === id)) updatePreview(x);
+      if (g?.pick === id) S.tab = tabOf(def);
     } else if (g) {
       g.pick = id;
-      S.tab = def.category;
+      S.tab = tabOf(def);
       if (def.colorMode === 'photo') { addChoice(g, id, null); updatePreview(g); }
     }
     $('#photoDialog').close();
@@ -2315,7 +2378,7 @@ function renderLibrary() {
   $('#libraryBody').innerHTML = `
     <section class="field"><span class="label">사진으로 만든 재질 (${mats.length})</span>
       <div class="lib-list">${mats.map((m) => `<div class="lib-row"><img data-swatch="${esc(m.id)}|${m.colorMode === 'photo' ? '' : NEUTRAL}" alt="">
-        <div class="meta"><b>${esc(m.name)}</b><small>${esc(m.category)} · 가로 ${m.tileCm}cm · ${m.colorMode === 'photo' ? '사진 색' : 'hex로 색칠'}</small></div>
+        <div class="meta"><b>${esc(m.name)}</b><small>${brandOf(m) ? `${esc(brandOf(m))} · ` : ''}${esc(m.category)} · 가로 ${m.tileCm}cm · ${m.colorMode === 'photo' ? '사진 색' : 'hex로 색칠'}</small></div>
         <div class="row-btns"><button class="btn ghost small" type="button" data-action="mat-edit" data-id="${esc(m.id)}">수정</button>
         <button class="btn ghost small danger" type="button" data-action="lib-del-mat" data-id="${esc(m.id)}">삭제</button></div></div>`).join('') || '<p class="empty">아직 없어요. 3번 질감 목록의 ‘사진으로 만들기’로 만들 수 있어요.</p>'}</div></section>
     <section class="field"><span class="label">저장한 색 (${S.colors.length})</span>
@@ -2506,7 +2569,14 @@ document.addEventListener('click', async (e) => {
     case 'export-folder': runExport('folder'); break;
     case 'export-zip': runExport('zip'); break;
     case 'export-compress': runExport('compress'); break;
-    case 'photo-open': openPhotoDialog(t.dataset.kind); break;
+    case 'photo-open': openPhotoDialog(t.dataset.kind, t.dataset.brand || ''); break;
+    case 'photo-brand': Object.assign(photo, { brand: t.dataset.brand, brandNew: false }); renderPhotoFields(); break;
+    case 'photo-brand-new': {
+      if (!photo.brandNew) Object.assign(photo, { brandNew: true, brand: '' });
+      renderPhotoFields();
+      $('#pBrand')?.focus();
+      break;
+    }
     case 'photo-pick': $('#photoInput').click(); break;
     case 'photo-kind': {
       const k = KINDS[t.dataset.kind];
@@ -2594,6 +2664,7 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'pBump') { photo.bump = +t.value; schedulePhotoPreview(); }
   else if (t.id === 'pGloss') { photo.gloss = +t.value; schedulePhotoPreview(); }
   else if (t.id === 'pName') photo.name = t.value;
+  else if (t.id === 'pBrand') photo.brand = t.value;
 });
 
 document.addEventListener('change', async (e) => {

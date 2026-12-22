@@ -80,6 +80,7 @@ h1, h2, h3 { text-wrap: balance; margin: 0; }
 .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; }
 .seg button.on { background: var(--ink); color: var(--surface); }
 .seg.flat { box-shadow: none; }
+.seg.wrap { display: flex; flex-wrap: wrap; border-radius: 14px; gap: 2px; }
 .field > .seg { justify-self: start; }
 .legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 24px); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 6px; font-size: 12.5px; box-shadow: var(--shadow); }
@@ -218,6 +219,9 @@ details.more[open] summary { margin-bottom: 8px; }
 .hint .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 3px 0 2px; border: 1px solid var(--line); }
 .mat.add { border-style: dashed; place-items: center; align-content: center; color: var(--muted); min-height: 100%; aspect-ratio: auto; padding: 10px; text-align: center; font-size: 12.5px; gap: 4px; }
 .mat.add .plus { font-size: 22px; line-height: 1; color: var(--accent); }
+.mats-kind { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 0 -2px; }
+.mats-kind:first-child { margin-top: 0; }
+.mats-empty { grid-column: 1 / -1; margin: 0; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
 .colors { display: flex; flex-wrap: wrap; gap: 6px; }
