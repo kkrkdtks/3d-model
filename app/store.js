@@ -47,6 +47,10 @@ export async function listMaterials() {
   return tx('materials', 'readonly', (s) => (s ? req(s.getAll()) : [...memory.materials.values()]));
 }
 
+export async function getMaterial(id) {
+  return tx('materials', 'readonly', (s) => (s ? req(s.get(id)) : memory.materials.get(id)));
+}
+
 export async function saveMaterial(m) {
   return tx('materials', 'readwrite', (s) => (s ? req(s.put(m)) : memory.materials.set(m.id, m)));
 }
@@ -82,8 +86,9 @@ export async function exportLibrary() {
   const mats = await listMaterials();
   const colors = await getKV('colors', []);
   const works = await entriesKV('work:');
+  const tabs = await getKV('tabs', []);
   const files = {};
-  const library = { version: 1, materials: [], colors, works };
+  const library = { version: 1, materials: [], colors, works, tabs };
   for (const m of mats) {
     library.materials.push(m.def);
     for (const [name, blob] of Object.entries(m.files)) files[`${m.id}/${name}`] = new Uint8Array(await blob.arrayBuffer());
@@ -96,7 +101,7 @@ export async function exportLibrary() {
 const mimeOf = (path) => (path.endsWith('.png') ? 'image/png' : /\.jpe?g$/.test(path) ? 'image/jpeg' : 'image/webp');
 
 /** Merge a library .zip into this PC. Returns counts and the ids of the materials it brought (new or replaced). */
-export async function importLibrary(bytes, { keepExisting = false } = {}) {
+export async function importLibrary(bytes, { keepExisting = false, updateOnly = false } = {}) {
   const notOurs = '‘재질·색 관리 → 내보내기’로 만든 .zip 파일을 골라 주세요.';
   let files, lib;
   try {
@@ -110,8 +115,15 @@ export async function importLibrary(bytes, { keepExisting = false } = {}) {
   const ids = [];
   for (const def of Array.isArray(lib.materials) ? lib.materials : []) {
     if (!def?.id || typeof def.id !== 'string') continue;
-    // the built-in starting set never replaces a material that is already here (it may have been edited since)
-    if (keepExisting && (await tx('materials', 'readonly', (st) => (st ? req(st.getKey(def.id)) : (memory.materials.has(def.id) ? def.id : undefined)))) !== undefined) continue;
+    // the built-in starting set never replaces a material that is already here (it may have been edited since),
+    // except a newer starting version of it (def.defaultsVersion) over one that was never edited on this PC
+    if (keepExisting) {
+      const have = await getMaterial(def.id);
+      if (have) {
+        const newer = def.defaultsVersion && (have.def?.defaultsVersion || 1) < def.defaultsVersion && (have.def?.rev || 0) < (def.rev || 0);
+        if (!newer) continue;
+      } else if (updateOnly) continue; // not here: deleted on this PC since the earlier set, so it stays away
+    }
     const own = {};
     for (const [path, data] of Object.entries(files))
       if (path.startsWith(`${def.id}/`) && path !== `${def.id}/thumb.png`) own[path.slice(def.id.length + 1)] = new Blob([data], { type: mimeOf(path) });
@@ -122,8 +134,12 @@ export async function importLibrary(bytes, { keepExisting = false } = {}) {
   }
   const have = await getKV('colors', []);
   const known = new Set(have.map((c) => c.hex));
-  const newColors = (Array.isArray(lib.colors) ? lib.colors : []).filter((c) => c?.hex && !known.has(c.hex));
+  const newColors = updateOnly ? [] : (Array.isArray(lib.colors) ? lib.colors : []).filter((c) => c?.hex && !known.has(c.hex));
   await setKV('colors', [...have, ...newColors]);
+  // tabs made with ＋ 질감 추가
+  const myTabs = await getKV('tabs', []);
+  const moreTabs = (Array.isArray(lib.tabs) ? lib.tabs : []).filter((t) => typeof t === 'string' && t.trim() && !myTabs.includes(t));
+  if (moreTabs.length) await setKV('tabs', [...myTabs, ...moreTabs]);
   // the work on each model: the newer one wins
   let works = 0;
   for (const [key, work] of Object.entries(lib.works || {})) {
@@ -144,7 +160,9 @@ export async function importLibrary(bytes, { keepExisting = false } = {}) {
 export async function seedDefaults(getBytes, tag) {
   const key = `seeded:${tag}`;
   if (!tag || (await getKV(key, false))) return null;
-  const r = await importLibrary(getBytes(), { keepExisting: true });
+  // a PC that already took an earlier set only takes the materials this set updates (deleted ones stay away)
+  const earlier = Object.values(await entriesKV('seeded:')).some(Boolean);
+  const r = await importLibrary(getBytes(), { keepExisting: true, updateOnly: earlier });
   await setKV(key, true);
   return r;
 }

@@ -109,7 +109,7 @@ const check = (ok, what) => { log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if (!ok) f
   await p.waitForFunction(() => !document.querySelector('#photoDialog[open]'), null, { timeout: 60000 });
   await p.waitForTimeout(400);
   t = await tabs();
-  check(t.includes('소팍') && t.indexOf('소팍') === t.indexOf('헨지') + 1, `new brand 소팍 has its own tab after 헨지 (${t.join(' ')})`);
+  check(t.includes('소팍') && t.indexOf('소팍') === t.indexOf('기타') + 1, `new brand 소팍 has its own tab after 기타 (v1.16: tabs sunny adds come last) (${t.join(' ')})`);
   check((await S(() => window.__studio.S.tab)) === '소팍', 'and it is shown');
   c = await cards();
   check(c.length === 1 && c[0].name === '패브릭A', 'name shown without the brand');
