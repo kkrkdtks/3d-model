@@ -10,7 +10,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import {
   DEFAULTS, applyToGroup, baseColorSource, createMaterial, cutPart, encodeVariant,
   faceColors, facesOfParts, GLOSS_FAIR, groupPrimitive, isGlossy, partStats, plainFloats, prepareOutput,
-  colorLabel, hexToLinear, releaseSource, reskinGeometry, setVariant, srgbToLinear, stampGlb, straightenDocument, triangleSources, weldedSources,
+  colorLabel, CREASE_DEG, hasMotion, hexToLinear, releaseSource, reskinGeometry, setVariant, srgbToLinear, stampGlb, straightenDocument, triangleSources, weldedSources,
 } from '../core/skin.js';
 import { adjacency, segment, undersideHeight, uniqueEdges, valleyCurvature, vertexColors, vertexNormals } from '../core/segment.js';
 import { bboxOf, footprintYaw, furnitureAxes } from '../core/size.js';
@@ -90,6 +90,8 @@ async function open({ bytes, segment: segOpts = {} }, progress) {
     bytes: new Uint8Array(bytes), welded, edges, adj, curvature, color, faceRGB: faces?.rgb || null, faceTex: faces?.tex || null,
     faceSource, made: sources.map((s) => s.made), looks: looks.map(({ glow, factor, pixels }) => ({ glow, factor, tex: !!pixels })),
     faceArea: null, previews: new Map(),
+    // a model that moves: its pieces are modelled, with real hard edges (see core/skin splitCreases)
+    motion: hasMotion(doc) && sources.every((s) => s.node),
   });
   progress('부분 나누는 중', 0.75);
   const seg = runSegment(segOpts);
@@ -236,7 +238,7 @@ function preview({ parts, simplify, xf, size, sizeBox = null, hold = null, minY 
     const faces = facesOfParts(state.faceLabels, parts);
     // pieces this program wrote were simplified when they were saved: not again (as in the export)
     const made = faces.length > 0 && faces.every((f) => state.made[state.faceSource[f]]);
-    geo = reskinGeometry(state.welded, faces, { simplify: made ? 1 : simplify, xf, size, sizeBox, hold, minY, axes, gloss: gloss ? GLOSS_FAIR : false });
+    geo = reskinGeometry(state.welded, faces, { simplify: made ? 1 : simplify, xf, size, sizeBox, hold, minY, axes, gloss: gloss ? GLOSS_FAIR : false, crease: state.motion ? CREASE_DEG : 0 });
     if (state.previews.size > 24) state.previews.clear();
     state.previews.set(key, geo);
   }

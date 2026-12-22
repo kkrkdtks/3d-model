@@ -21,6 +21,9 @@ import {
   bboxOf, fitToBox, furnitureAxes, mulMat4, stretchFor, stretchGeometry, transformPositions, xfMatrix,
 } from './size.js';
 
+/** Fold (degrees) above which a modelled piece of a moving model keeps a hard edge (see splitCreases). */
+export const CREASE_DEG = 50;
+
 export const DEFAULTS = {
   segment: { threshold: 60, dilate: 4, minArea: 0.002, smoothIters: 5 },
   simplify: 0.25,      // triangles kept on re-skinned parts (their old UVs are dropped, so this stays clean)
@@ -73,10 +76,24 @@ export function weldedPositions(doc, prim) {
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
+/**
+ * Where a node's mesh sits in the scene. A skinned mesh (a back that bends and slides on joints)
+ * ignores its own node: its vertices are placed by the joints, each through its inverse bind
+ * matrix (which also undoes the quantization of a compressed file). At the rest pose all joints
+ * agree on that placement, so the first joint's gives it; the clips move the joints from there.
+ */
+export function placeMatrix(node) {
+  const skin = node.getSkin && node.getSkin();
+  const joint = skin && skin.listJoints()[0];
+  if (!joint) return node.getWorldMatrix();
+  const ibm = skin.getInverseBindMatrices();
+  return ibm ? mulMat4(joint.getWorldMatrix(), ibm.getElement(0, [])) : joint.getWorldMatrix();
+}
+
 /** Where the mesh sits in the scene (3DAISTUDIO lifts it onto the floor with a node offset). */
 export function meshWorldMatrix(doc, mesh) {
   const node = doc.getRoot().listNodes().find((n) => n.getMesh() === mesh);
-  return node ? node.getWorldMatrix() : IDENTITY;
+  return node ? placeMatrix(node) : IDENTITY;
 }
 
 /**
@@ -93,7 +110,7 @@ export function triangleSources(doc) {
     if (mesh)
       for (const prim of mesh.listPrimitives())
         if (prim.getMode() === 4 && prim.getAttribute('POSITION'))
-          out.push({ prim, mesh, node, world: node.getWorldMatrix(), made: typeof prim.getExtras()?.group === 'string' });
+          out.push({ prim, mesh, node, world: placeMatrix(node), skinned: !!node.getSkin(), made: typeof prim.getExtras()?.group === 'string' });
     for (const child of node.listChildren()) visit(child);
   };
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -327,13 +344,68 @@ export function reskinGeometry(welded, faces, opts = {}) {
   if (o.size) stretchGeometry(pos, null, stretchFor(o.sizeBox || bboxOf(pos), o.axes, o.size, { hold: o.hold }), o.minY ?? -Infinity);
   const box = bboxOf(pos);
   if (o.gloss) fairSurface(pos, sub.index, o.gloss === true ? GLOSS_FAIR : o.gloss);
-  const dense = vertexNormals(pos, sub.index, pos.length / 3);
+  // a modelled piece (a moving back with a flat bottom, a cut arm pad) has real hard edges: split
+  // there, so each side keeps its own normal instead of a dark rounded band along the edge
+  const mesh = o.crease ? splitCreases(pos, sub.index, o.crease) : { pos, index: sub.index };
+  const dense = vertexNormals(mesh.pos, mesh.index, mesh.pos.length / 3);
   // also on pieces this app made before (o.simplify 1): their normals are worked out again here from
   // the positions, so the smoothing they had when they were saved has to be done again
-  if (o.smoothNormals) smoothNormals(sub.index, dense, o.smoothNormals);
-  const simp = simplifyIndexed(pos, sub.index, o.simplify, o.error, true, dense);
+  if (o.smoothNormals) smoothNormals(mesh.index, dense, o.smoothNormals);
+  const simp = simplifyIndexed(mesh.pos, mesh.index, o.simplify, o.error, true, dense);
   fitToBox(simp.pos, box);
   return boxUV(simp.pos, simp.nrm, simp.index, 1);
+}
+
+/**
+ * Give the corners of a welded mesh their own vertex wherever the surface folds by more than deg
+ * (an edge between a back's rear face and its flat bottom). Faces meeting at a gentler angle keep
+ * sharing their vertex. Positions are only copied, so nothing opens up.
+ */
+export function splitCreases(pos, index, deg) {
+  const nf = index.length / 3, fn = new Float32Array(nf * 3);
+  for (let f = 0; f < nf; f++) {
+    const a = index[f * 3] * 3, b = index[f * 3 + 1] * 3, c = index[f * 3 + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
+    fn[f * 3] = x / l; fn[f * 3 + 1] = y / l; fn[f * 3 + 2] = z / l;
+  }
+  // corners (face * 3 + k) of one vertex that meet across a smooth edge share a vertex afterwards
+  const parent = new Int32Array(index.length).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+  const join = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[i] = j; };
+  const cos = Math.cos((deg * Math.PI) / 180), edges = new Map();
+  for (let f = 0; f < nf; f++)
+    for (let k = 0; k < 3; k++) {
+      const a = index[f * 3 + k], b = index[f * 3 + ((k + 1) % 3)];
+      const key = a < b ? a * 4294967296 + b : b * 4294967296 + a;
+      const list = edges.get(key);
+      if (list) list.push(f * 3 + k); else edges.set(key, [f * 3 + k]);
+    }
+  for (const list of edges.values()) {
+    if (list.length !== 2) continue; // open borders and odd edges stay as they are
+    const [c0, c1] = list, f0 = (c0 / 3) | 0, f1 = (c1 / 3) | 0;
+    if (fn[f0 * 3] * fn[f1 * 3] + fn[f0 * 3 + 1] * fn[f1 * 3 + 1] + fn[f0 * 3 + 2] * fn[f1 * 3 + 2] < cos) continue;
+    // the edge a-b in f0 is b-a in f1: join the matching corners
+    const n0 = f0 * 3 + ((c0 % 3) + 1) % 3, n1 = f1 * 3 + ((c1 % 3) + 1) % 3;
+    join(c0, n1); join(n0, c1);
+  }
+  // every vertex keeps its first group's number; other groups are copies at the end
+  const first = new Int32Array(pos.length / 3).fill(-1), id = new Map(), out = new Uint32Array(index.length), extra = [];
+  for (let c = 0; c < index.length; c++) {
+    const r = find(c), v = index[c];
+    let n = id.get(r);
+    if (n === undefined) {
+      if (first[v] < 0) { first[v] = r; n = v; } else { n = pos.length / 3 + extra.length; extra.push(v); }
+      id.set(r, n);
+    }
+    out[c] = n;
+  }
+  if (!extra.length) return { pos, index };
+  const P = new Float32Array(pos.length + extra.length * 3);
+  P.set(pos);
+  extra.forEach((v, i) => { const o = pos.length + i * 3; P[o] = pos[v * 3]; P[o + 1] = pos[v * 3 + 1]; P[o + 2] = pos[v * 3 + 2]; });
+  return { pos: P, index: out };
 }
 
 export function facesOfParts(faceLabels, parts) {
@@ -418,7 +490,7 @@ function restoreMotion(doc, liftM = 0) {
       const { home, ...extras } = p.getExtras() || {};
       const node = byId.get(home);
       if (!node) continue;
-      transformPrimitive(p, invertAffine(node.getWorldMatrix()));
+      transformPrimitive(p, invertAffine(placeMatrix(node)));
       mesh.removePrimitive(p);
       if (!meshOf.has(node)) meshOf.set(node, doc.createMesh(node.getName()));
       meshOf.get(node).addPrimitive(p.setExtras(extras));
@@ -479,7 +551,7 @@ export function prepareOutput(doc, analysis, xf, groups, opts = {}) {
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
   const nodes = doc.getRoot().listNodes().filter((n) => n.getMesh());
   for (const node of nodes)
-    if (node.getMesh().listPrimitives().length) transformMesh(node.getMesh(), mulMat4(out, node.getWorldMatrix()));
+    if (node.getMesh().listPrimitives().length) transformMesh(node.getMesh(), mulMat4(out, placeMatrix(node)));
   for (const node of nodes) {
     node.setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
     if (scene && node.getParentNode()) scene.addChild(node);
@@ -517,7 +589,7 @@ export function groupPrimitive(ctx, group, { reskin, size = null, gloss = false 
     if (size && !sizeBox && pieces.length > 1) sizeBox = bboxOf(transformPositions(compactIndexed(analysis.welded.pos, trianglesOf(analysis.welded.index, faces)).pos, xf));
     const skins = pieces.map(([home, own]) => {
       const simplify = madeFaces(ctx.sources, own) ? 1 : opts.simplify;
-      const geo = reskinGeometry(analysis.welded, own, { ...opts, simplify, xf, size, sizeBox, hold: group.hold || null, minY: group.minY ?? null, axes: analysis.axes, gloss: gloss ? GLOSS_FAIR : false });
+      const geo = reskinGeometry(analysis.welded, own, { ...opts, simplify, xf, size, sizeBox, hold: group.hold || null, minY: group.minY ?? null, axes: analysis.axes, gloss: gloss ? GLOSS_FAIR : false, crease: ctx.motion ? CREASE_DEG : 0 });
       const ex = { ...extras, ...(gloss ? { normals: 'fine' } : {}), ...(home === null ? {} : { home }) };
       const p = doc.createPrimitive()
         .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(geo.position).setBuffer(buffer))
@@ -525,6 +597,7 @@ export function groupPrimitive(ctx, group, { reskin, size = null, gloss = false 
         .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(geo.uv.slice()).setBuffer(buffer))
         .setIndices(doc.createAccessor().setType('SCALAR').setArray(geo.index).setBuffer(buffer))
         .setExtras(ex);
+      if (home !== null) skinLike(ctx, home, p);
       return { prim: p, uvMeters: geo.uv, uvFold: geo.uvFold };
     });
     return { prim: skins[0].prim, prims: skins.map((k) => k.prim), uvMeters: skins[0].uvMeters, uvFold: skins[0].uvFold, skins };
@@ -560,6 +633,75 @@ export function groupPrimitive(ctx, group, { reskin, size = null, gloss = false 
     p.setExtras({ ...extras, ...(fine ? { normals: 'fine' } : {}), ...homeOf(from[i]) });
   });
   return { prim: prims[0], prims, sources: from };
+}
+
+/**
+ * A new surface for a piece of a skinned mesh (a back whose headrest bends) needs the joints and
+ * weights of the surface it replaces: each new vertex takes those of the nearest source vertex
+ * (output frame), so it bends and slides exactly like the original there. Nothing for a node
+ * without a skin. The lookup is built once per moving piece.
+ */
+function skinLike(ctx, home, p) {
+  ctx.skinLookup ??= new Map();
+  if (!ctx.skinLookup.has(home)) {
+    const srcs = ctx.sources.filter((s) => s.home === home && s.skinned && s.prim.getAttribute('JOINTS_0') && s.prim.getAttribute('WEIGHTS_0'));
+    ctx.skinLookup.set(home, srcs.length ? skinGrid(srcs) : null);
+  }
+  const look = ctx.skinLookup.get(home);
+  if (!look) return;
+  const P = p.getAttribute('POSITION').getArray(), n = P.length / 3;
+  const J = new look.J.constructor(n * 4), W = new look.W.constructor(n * 4);
+  for (let v = 0; v < n; v++) {
+    const k = look.nearest(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+    for (let c = 0; c < 4; c++) { J[v * 4 + c] = look.J[k * 4 + c]; W[v * 4 + c] = look.W[k * 4 + c]; }
+  }
+  p.setAttribute('JOINTS_0', ctx.doc.createAccessor().setType('VEC4').setArray(J).setBuffer(ctx.buffer));
+  p.setAttribute('WEIGHTS_0', ctx.doc.createAccessor().setType('VEC4').setArray(W).setNormalized(look.wNorm).setBuffer(ctx.buffer));
+}
+
+/** Source vertices of a skinned piece in the output frame, with their joints and weights, on a grid. */
+function skinGrid(srcs) {
+  let n = 0;
+  for (const s of srcs) n += s.prim.getAttribute('POSITION').getCount();
+  const pos = new Float32Array(n * 3);
+  const w0 = srcs[0].prim.getAttribute('WEIGHTS_0');
+  const J = new (srcs[0].prim.getAttribute('JOINTS_0').getArray().constructor)(n * 4);
+  const W = new (w0.getArray().constructor)(n * 4);
+  let o = 0;
+  for (const s of srcs) {
+    const P = floatArray(s.prim.getAttribute('POSITION')).slice();
+    applyMatrix(P, s.A);
+    pos.set(P, o * 3);
+    J.set(s.prim.getAttribute('JOINTS_0').getArray(), o * 4);
+    W.set(s.prim.getAttribute('WEIGHTS_0').getArray(), o * 4);
+    o += P.length / 3;
+  }
+  const b = bboxOf(pos), cell = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 128 || 1;
+  const key = (x, y, z) => `${Math.floor((x - b.min[0]) / cell)},${Math.floor((y - b.min[1]) / cell)},${Math.floor((z - b.min[2]) / cell)}`;
+  const grid = new Map();
+  for (let v = 0; v < n; v++) {
+    const k = key(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(v);
+  }
+  const nearest = (x, y, z) => {
+    const cx = Math.floor((x - b.min[0]) / cell), cy = Math.floor((y - b.min[1]) / cell), cz = Math.floor((z - b.min[2]) / cell);
+    let best = 0, bd = Infinity;
+    for (let r = 0; r < 256; r++) {
+      for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) for (let k = cz - r; k <= cz + r; k++) {
+        if (Math.max(Math.abs(i - cx), Math.abs(j - cy), Math.abs(k - cz)) !== r) continue;
+        const list = grid.get(`${i},${j},${k}`);
+        if (list) for (const v of list) {
+          const d = (pos[v * 3] - x) ** 2 + (pos[v * 3 + 1] - y) ** 2 + (pos[v * 3 + 2] - z) ** 2;
+          if (d < bd) { bd = d; best = v; }
+        }
+      }
+      // anything in a further ring is at least r cells away
+      if (bd < (r * cell) ** 2) break;
+    }
+    return best;
+  };
+  return { J, W, wNorm: w0.getNormalized(), nearest };
 }
 
 /**

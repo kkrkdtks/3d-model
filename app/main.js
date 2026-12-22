@@ -40,6 +40,7 @@ const ORIGINAL = Object.freeze({ id: 'original', name: '원래 질감', recolor:
 // hides), so work remembered with the old id still opens
 const ALIAS = { 'muumu-grain': 'muumu-chaos', 'muumu-chaos-light': 'muumu-chaos', 'muumu-pullup': 'muumu-vintagecore' };
 // v1.16: a texture made from a photo that keeps the photo's colours (젠위브 앰버옐로우 ...) can also take hex colours.
+// v1.17: a model that moves on joints (skinned, like 누아모: the back slides and its headrest bends) opens in its real shape and keeps its motion when saved.
 // Such a variant points at '<id>~tint': the same texture with its colours turned into grey light/dark (mean 0.75),
 // tinted by the hex like any leather or fabric. The grey map is made from the material's own colour map on first use.
 const TINT = '~tint';

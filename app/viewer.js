@@ -59,6 +59,17 @@ export function recolorMaterial(base, rec) {
  * Several meshes as one geometry in scene units (their node transforms applied), triangles in the
  * given order: { geometry, materials (one per mesh), faceSource (which mesh each triangle is from) }.
  */
+/**
+ * Mesh space -> world for a piece. A skinned piece (a back that bends on joints) is placed by its
+ * bones, not by its node: at the rest pose every bone agrees, so the first one gives the placement
+ * (GLTFLoader binds in 'attached' mode: bone world x inverse bind x bind matrix).
+ */
+function placeOf(m) {
+  if (!m.isSkinnedMesh || !m.skeleton?.bones.length) return m.matrixWorld;
+  m.skeleton.bones[0].updateWorldMatrix(true, false);
+  return new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0].matrixWorld, m.skeleton.boneInverses[0]).multiply(m.bindMatrix);
+}
+
 function mergeMeshes(meshes) {
   let nv = 0, ni = 0;
   for (const m of meshes) {
@@ -75,7 +86,7 @@ function mergeMeshes(meshes) {
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
   let vo = 0, io = 0;
   meshes.forEach((m, s) => {
-    const g = m.geometry, a = g.attributes, n = a.position.count, M = m.matrixWorld;
+    const g = m.geometry, a = g.attributes, n = a.position.count, M = placeOf(m);
     nm.getNormalMatrix(M);
     for (let i = 0; i < n; i++) {
       const o = vo + i;
@@ -279,7 +290,8 @@ export class Viewer {
       return m;
     });
     if (picked.some((m) => !m)) throw new Error('파일의 모양을 화면에 맞추지 못했어요.');
-    if (picked.length === 1) {
+    // a skinned piece goes through the merge too, which places it by its bones as a plain mesh
+    if (picked.length === 1 && !picked[0].isSkinnedMesh) {
       this.base = picked[0];
       this.faceSource = null;
     } else {
